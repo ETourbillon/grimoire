@@ -1,0 +1,7 @@
+class_name WeaponData
+extends Resource
+## La matière d'une attaque : puissance et tags, dont le type de dégâts.
+
+@export var display_name: String = ""
+@export var power: int = 10
+@export var tags: Array[StringName] = []

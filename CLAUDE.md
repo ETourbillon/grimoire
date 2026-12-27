@@ -20,6 +20,13 @@ Prototype, étape 1 « Le combat » : une grille, des PA et PM, une arme, trois 
 - **Hasard :** toujours un `RandomNumberGenerator` à graine transmis explicitement, jamais `randi()` ou `randf()`.
 - **Mobile d'abord :** jouable au doigt, en paysage, rendu `gl_compatibility`. Les entrées de jeu sont des événements tactiles ; la souris les simule sur PC.
 
+## Combat
+
+- `CombatState` porte toutes les règles, sans affichage ni hasard. Pour prévoir une action, la jouer sur une copie (`copy()`) : l'écran et les simulations font ainsi.
+- Une compétence se vise par une direction depuis son lanceur, pas par une case : une attaque annoncée suit l'ennemi qu'on repousse.
+- Phase ennemie : toutes les attaques annoncées se résolvent, puis chaque ennemi se place et annonce la suivante. Un poursuivant (`pursues`) court au moment de frapper.
+- Contenu : `data/` (compétences, armes, entités, rencontres), en `.tres` modifiables dans l'inspecteur. Après un réglage, relancer la simulation : le prudent doit gagner en perdant des PV, le fonceur doit parfois mourir, et aucune compétence ne doit disparaître.
+
 ## Conventions
 
 - Godot 4.8, GDScript typé partout. Changer de version : `GODOT_VERSION` dans `.github/workflows/web.yml` et l'éditeur local, ensemble.
@@ -31,6 +38,7 @@ Prototype, étape 1 « Le combat » : une grille, des PA et PM, une arme, trois 
 ```bash
 godot --headless --path . --import                                   # après un clone ou un nouveau class_name
 godot --headless --path . --script res://tests/run_tests.gd          # tests
+godot --headless --path . --script res://tools/simulate.gd -- 30 1   # 30 combats simulés à partir de la graine 1
 GODOT=godot tools/build_web.sh                                       # export web dans build/web
 ```
 

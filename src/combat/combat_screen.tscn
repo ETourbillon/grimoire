@@ -1,0 +1,127 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/combat/combat_screen.gd" id="1"]
+[ext_resource type="Script" path="res://src/combat/board_view.gd" id="2"]
+[ext_resource type="Resource" path="res://data/encounters/first_fight.tres" id="3"]
+
+[node name="CombatScreen" type="Node2D"]
+script = ExtResource("1")
+encounter = ExtResource("3")
+
+[node name="Board" type="Node2D" parent="."]
+script = ExtResource("2")
+
+[node name="Ui" type="CanvasLayer" parent="."]
+
+[node name="Stats" type="Label" parent="Ui"]
+offset_left = 24.0
+offset_top = 16.0
+offset_right = 324.0
+offset_bottom = 136.0
+theme_override_font_sizes/font_size = 28
+
+[node name="Info" type="Label" parent="Ui"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -444.0
+offset_top = 16.0
+offset_right = -24.0
+offset_bottom = 136.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 2
+autowrap_mode = 3
+
+[node name="Skills" type="GridContainer" parent="Ui"]
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -192.0
+offset_right = 484.0
+offset_bottom = -40.0
+grow_vertical = 0
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="EndTurn" type="VBoxContainer" parent="Ui"]
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -364.0
+offset_top = -192.0
+offset_right = -24.0
+offset_bottom = -40.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="Forecast" type="Label" parent="Ui/EndTurn"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 2
+autowrap_mode = 3
+
+[node name="Button" type="Button" parent="Ui/EndTurn"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Fin de tour"
+
+[node name="Version" type="Label" parent="Ui"]
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -30.0
+offset_right = 484.0
+offset_bottom = -6.0
+grow_vertical = 0
+theme_override_font_sizes/font_size = 14
+modulate = Color(1, 1, 1, 0.6)
+
+[node name="Result" type="ColorRect" parent="Ui"]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.06, 0.05, 0.08, 0.86)
+
+[node name="Box" type="VBoxContainer" parent="Ui/Result"]
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -200.0
+offset_right = 220.0
+offset_bottom = 200.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Title" type="Label" parent="Ui/Result/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 40
+horizontal_alignment = 1
+
+[node name="Details" type="Label" parent="Ui/Result/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+
+[node name="Retry" type="Button" parent="Ui/Result/Box"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Rejouer ce combat"
+
+[node name="New" type="Button" parent="Ui/Result/Box"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Nouveau combat"

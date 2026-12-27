@@ -27,9 +27,18 @@ func area(center: Vector2i, radius: int) -> Array[Vector2i]:
 	return cells().filter(func(cell: Vector2i) -> bool: return distance(center, cell) <= radius)
 
 
-func neighbors(_cell: Vector2i) -> Array[Vector2i]:
+## Décalages vers les cases voisines. Les répéter trace une ligne droite.
+func directions() -> Array[Vector2i]:
 	assert(false, "À définir par la grille concrète")
 	return []
+
+
+func neighbors(cell: Vector2i) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for direction: Vector2i in directions():
+		if contains(cell + direction):
+			result.append(cell + direction)
+	return result
 
 
 ## Nombre de pas entre deux cases, sans tenir compte des obstacles.

@@ -1,0 +1,272 @@
+extends Node2D
+## Relie le doigt du joueur aux règles. Un premier toucher montre l'effet, un second confirme.
+
+const NO_CELL: Vector2i = BoardView.NO_CELL
+
+@export var encounter: EncounterData
+
+var _state: CombatState
+var _seed: int = 0
+var _busy: bool = false
+var _skill: SkillData = null
+## Déplacement ou visée en attente de confirmation.
+var _pending_cell: Vector2i = NO_CELL
+var _pending_direction: Vector2i = Vector2i.ZERO
+var _inspected: int = -1
+## Dégâts reçus par le joueur, par nom d'ennemi.
+var _damage_received: Dictionary[String, int] = {}
+var _skill_buttons: Array[Button] = []
+
+@onready var _board: BoardView = $Board
+@onready var _stats: Label = $Ui/Stats
+@onready var _info: Label = $Ui/Info
+@onready var _forecast: Label = $Ui/EndTurn/Forecast
+@onready var _end_turn: Button = $Ui/EndTurn/Button
+@onready var _skills: GridContainer = $Ui/Skills
+@onready var _version: Label = $Ui/Version
+@onready var _result: Control = $Ui/Result
+@onready var _result_title: Label = $Ui/Result/Box/Title
+@onready var _result_details: Label = $Ui/Result/Box/Details
+
+
+func _ready() -> void:
+	_board.cell_tapped.connect(_on_cell_tapped)
+	_end_turn.pressed.connect(_on_end_turn_pressed)
+	$Ui/Result/Box/Retry.pressed.connect(func() -> void: _start(_seed))
+	$Ui/Result/Box/New.pressed.connect(func() -> void: _start(_random_seed()))
+	var selected_style: StyleBoxFlat = StyleBoxFlat.new()
+	selected_style.bg_color = encounter.player.color
+	selected_style.set_corner_radius_all(3)
+	for skill: SkillData in encounter.player.skills:
+		var button: Button = Button.new()
+		button.custom_minimum_size = Vector2(226, 72)
+		button.toggle_mode = true
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 20)
+		button.add_theme_stylebox_override("pressed", selected_style)
+		button.add_theme_color_override("font_pressed_color", Color.BLACK)
+		button.text = "%s\n%s" % [skill.display_name, _cost_text(skill)]
+		button.pressed.connect(_on_skill_pressed.bind(skill))
+		_skills.add_child(button)
+		_skill_buttons.append(button)
+	_start(_random_seed())
+
+
+func _start(new_seed: int) -> void:
+	_seed = new_seed
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = _seed
+	_state = EncounterBuilder.build(encounter, rng)
+	_damage_received.clear()
+	_version.text = "Version %s · combat n° %d" % [ProjectSettings.get_setting("application/config/version"), _seed]
+	_result.hide()
+	_busy = false
+	_board.show_state(_state)
+	_reset_selection()
+
+
+## Seul hasard hors graine : le choix de la graine elle-même.
+func _random_seed() -> int:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.randomize()
+	return rng.randi_range(1, 9999)
+
+
+func _on_skill_pressed(skill: SkillData) -> void:
+	var next: SkillData = null if _skill == skill else skill
+	_reset_selection()
+	_skill = next
+	_refresh()
+
+
+func _on_cell_tapped(cell: Vector2i) -> void:
+	if _busy:
+		return
+	_inspected = -1
+	if _skill != null:
+		_aim(cell)
+	elif cell != NO_CELL and cell == _pending_cell:
+		_perform(_state.move(CombatState.PLAYER, cell))
+	else:
+		_pending_cell = NO_CELL
+		_inspected = _state.entity_at(cell)
+		if _inspected == -1 and _state.reachable_paths(CombatState.PLAYER).has(cell):
+			_pending_cell = cell
+		_refresh()
+
+
+func _aim(cell: Vector2i) -> void:
+	for direction: Vector2i in _state.aim_directions(_skill):
+		var cells: Array[Vector2i] = _affected(_skill, direction)
+		if cell not in cells:
+			continue
+		if not cells.any(func(hit: Vector2i) -> bool: return _state.entity_at(hit) != -1):
+			_pending_cell = NO_CELL
+			_refresh()
+			return
+		if _pending_cell != NO_CELL and _pending_direction == direction:
+			_perform(_state.use_skill(CombatState.PLAYER, _skill, direction))
+			return
+		_pending_cell = cell
+		_pending_direction = direction
+		_refresh()
+		return
+	_reset_selection()
+
+
+func _on_end_turn_pressed() -> void:
+	if _busy:
+		return
+	_busy = true
+	_reset_selection()
+	_board.clear_overlays()
+	var attacks: Array[CombatEvent] = _state.resolve_intents()
+	for event: CombatEvent in attacks:
+		if event.kind == CombatEvent.Kind.DAMAGE and event.entity == CombatState.PLAYER:
+			var source: String = _state.entities[event.source].data.display_name
+			_damage_received[source] = _damage_received.get(source, 0) + event.amount
+	await _board.play(attacks)
+	if _state.outcome() == CombatState.Outcome.ONGOING:
+		await _board.play(_state.plan_enemies())
+		_state.start_next_turn()
+	_after_events()
+
+
+func _perform(events: Array[CombatEvent]) -> void:
+	_busy = true
+	_reset_selection()
+	_board.clear_overlays()
+	await _board.play(events)
+	_after_events()
+
+
+func _after_events() -> void:
+	_busy = false
+	_reset_selection()
+	if _state.outcome() != CombatState.Outcome.ONGOING:
+		_busy = true
+		_board.clear_overlays()
+		_show_result()
+
+
+func _show_result() -> void:
+	var won: bool = _state.outcome() == CombatState.Outcome.VICTORY
+	_result_title.text = "Victoire au tour %d" % _state.turn if won else "Vaincu au tour %d" % _state.turn
+	var lines: PackedStringArray = []
+	if won:
+		lines.append("PV restants : %d / %d" % [_state.player().hp, _state.player().data.max_hp])
+	for source: String in _damage_received:
+		lines.append("%s : %d dégâts reçus" % [source, _damage_received[source]])
+	if _damage_received.is_empty():
+		lines.append("Aucun dégât reçu")
+	_result_details.text = "\n".join(lines)
+	_result.show()
+
+
+func _reset_selection() -> void:
+	_skill = null
+	_pending_cell = NO_CELL
+	_inspected = -1
+	_refresh()
+
+
+func _affected(skill: SkillData, direction: Vector2i) -> Array[Vector2i]:
+	return _state.affected_cells(CombatState.PLAYER, skill, direction, _state.player().cell)
+
+
+## L'état du combat si l'action en préparation était confirmée.
+func _preview() -> CombatState:
+	var preview: CombatState = _state.copy()
+	if _pending_cell == NO_CELL:
+		return preview
+	if _skill != null:
+		preview.use_skill(CombatState.PLAYER, _skill, _pending_direction)
+	else:
+		preview.move(CombatState.PLAYER, _pending_cell)
+	return preview
+
+
+func _refresh() -> void:
+	var player: CombatEntity = _state.player()
+	_stats.text = "PV %d / %d\nPA %d / %d\nPM %d / %d" % [
+		player.hp, player.data.max_hp, player.ap, player.data.max_ap, player.mp, player.data.max_mp]
+	for i: int in _skill_buttons.size():
+		var skill: SkillData = player.data.skills[i]
+		_skill_buttons[i].disabled = _busy or not _state.can_pay(CombatState.PLAYER, skill)
+		_skill_buttons[i].set_pressed_no_signal(skill == _skill)
+	_end_turn.disabled = _busy
+	if _busy:
+		_forecast.text = ""
+		_info.text = ""
+		return
+	var preview: CombatState = _preview()
+	_refresh_board(preview)
+	_refresh_forecast(preview)
+	_refresh_info()
+
+
+func _refresh_board(preview: CombatState) -> void:
+	_board.clear_overlays()
+	if _skill != null:
+		_board.options_color = BoardView.COLOR_AIM
+		for direction: Vector2i in _state.aim_directions(_skill):
+			_board.options.append_array(_affected(_skill, direction))
+		if _pending_cell != NO_CELL:
+			_board.selected = _affected(_skill, _pending_direction)
+	elif _inspected == -1:
+		_board.options_color = BoardView.COLOR_MOVE
+		_board.options.assign(_state.reachable_paths(CombatState.PLAYER).keys())
+		_board.options.erase(_state.player().cell)
+		if _pending_cell != NO_CELL:
+			_board.selected = [_pending_cell]
+	for i: int in preview.entities.size():
+		var before: CombatEntity = _state.entities[i]
+		var after: CombatEntity = preview.entities[i]
+		if after.hp < before.hp:
+			_board.predicted_losses[i] = before.hp - after.hp
+		if after.is_alive() and after.cell != before.cell:
+			_board.predicted_cells[i] = after.cell
+		# Un poursuivant n'a pas de zone : il frappera là où sera le joueur.
+		if after.is_alive() and after.intent != null and not after.intent.pursues:
+			_board.danger.append_array(preview.affected_cells(i, after.intent, after.intent_direction, after.cell))
+
+
+func _refresh_forecast(preview: CombatState) -> void:
+	var by_source: Dictionary[String, int] = {}
+	var total: int = 0
+	for event: CombatEvent in preview.resolve_intents():
+		if event.kind == CombatEvent.Kind.DAMAGE and event.entity == CombatState.PLAYER:
+			var source: String = preview.entities[event.source].data.display_name
+			by_source[source] = by_source.get(source, 0) + event.amount
+			total += event.amount
+	if preview.outcome() == CombatState.Outcome.VICTORY:
+		_forecast.text = "Victoire !"
+	elif total == 0:
+		_forecast.text = "Aucun dégât prévu"
+	else:
+		var parts: PackedStringArray = []
+		for source: String in by_source:
+			parts.append("%s %d" % [source, by_source[source]])
+		_forecast.text = "%s-%d PV à la fin du tour\n%s" % [
+			"" if preview.player().is_alive() else "MORTEL : ", total, ", ".join(parts)]
+	_forecast.modulate = BoardView.COLOR_LOSS if total > 0 else Color.WHITE
+
+
+func _refresh_info() -> void:
+	if _skill != null:
+		_info.text = "%s (%s)\n%s\n%s" % [_skill.display_name, _cost_text(_skill), _skill.description,
+			"Touche une cible." if _pending_cell == NO_CELL else "Touche encore pour confirmer."]
+	elif _inspected > CombatState.PLAYER:
+		var enemy: CombatEntity = _state.entities[_inspected]
+		var plan: String = "Ne prépare rien."
+		if enemy.intent != null:
+			plan = "Prépare : %s. %s" % [enemy.intent.display_name, enemy.intent.description]
+		_info.text = "%s\n%s\n%s" % [enemy.data.display_name, enemy.data.description, plan]
+	elif _pending_cell != NO_CELL:
+		_info.text = "Touche encore pour te déplacer."
+	else:
+		_info.text = "Tour %d\nDéplace-toi, choisis une compétence, ou touche un ennemi pour l'étudier." % _state.turn
+
+
+func _cost_text(skill: SkillData) -> String:
+	return "%d PA" % skill.ap_cost + (", %d PM" % skill.mp_cost if skill.mp_cost > 0 else "")

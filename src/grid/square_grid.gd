@@ -12,12 +12,8 @@ func _init(grid_size: Vector2i, iso_tile_size: Vector2 = Vector2(128, 64)) -> vo
 	tile_size = iso_tile_size
 
 
-func neighbors(cell: Vector2i) -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	for direction: Vector2i in DIRECTIONS:
-		if contains(cell + direction):
-			result.append(cell + direction)
-	return result
+func directions() -> Array[Vector2i]:
+	return DIRECTIONS
 
 
 func distance(from: Vector2i, to: Vector2i) -> int:

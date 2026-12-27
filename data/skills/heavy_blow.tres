@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Frappe lourde"
+description = "Repousse de 2 cases. Un choc contre un obstacle ou une entité blesse les deux."
+ap_cost = 3
+mp_cost = 1
+tags = Array[StringName]([&"melee", &"impact"])
+power_ratio = 1.2
+push = 2
+collision_damage = 5
