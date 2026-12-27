@@ -18,7 +18,7 @@ Prototype, étape 1 « Le combat » : une grille, des PA et PM, une arme, trois 
 - **Contenu en données :** compétences, armes, ennemis et réactions chimiques vivent dans des fichiers de données, pas dans le code.
 - **Règles séparées de l'affichage :** les règles de jeu tournent sans scène, pour être testées et simulées.
 - **Hasard :** toujours un `RandomNumberGenerator` à graine transmis explicitement, jamais `randi()` ou `randf()`.
-- **Mobile d'abord :** jouable au doigt, en paysage, rendu `gl_compatibility`. Les entrées de jeu sont des événements tactiles ; la souris les simule sur PC.
+- **Mobile d'abord :** jouable au doigt, en paysage uniquement (`RotatePrompt` couvre l'écran en portrait), rendu `gl_compatibility`. Les entrées de jeu sont des événements tactiles ; la souris les simule sur PC.
 
 ## Combat
 
