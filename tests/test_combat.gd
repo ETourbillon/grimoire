@@ -152,11 +152,25 @@ func test_outcome() -> void:
 
 func test_same_seed_gives_the_same_fight() -> void:
 	for fight_seed: int in range(1, 30):
-		var layouts: Array[Array] = []
-		for _i: int in 2:
-			var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-			rng.seed = fight_seed
-			var state: CombatState = EncounterBuilder.build(ENCOUNTER, rng)
-			layouts.append(state.obstacles + state.entities.map(func(e: CombatEntity) -> Vector2i: return e.cell))
-		check_eq(layouts[0], layouts[1], "graine %d" % fight_seed)
-		check_eq(layouts[0].size(), ENCOUNTER.obstacle_count + ENCOUNTER.enemies.size() + 1, "taille")
+		var first: CombatState = _build(HexGrid.new(ENCOUNTER.board_size), fight_seed)
+		var second: CombatState = _build(HexGrid.new(ENCOUNTER.board_size), fight_seed)
+		check_eq(_layout(first), _layout(second), "graine %d" % fight_seed)
+		check_eq(_layout(first).size(), ENCOUNTER.obstacle_count + ENCOUNTER.enemies.size() + 1, "taille")
+
+
+func test_both_grids_share_terrain_and_player_start() -> void:
+	for fight_seed: int in range(1, 30):
+		var square: CombatState = _build(SquareGrid.new(ENCOUNTER.board_size), fight_seed)
+		var hex: CombatState = _build(HexGrid.new(ENCOUNTER.board_size), fight_seed)
+		check_eq(square.obstacles, hex.obstacles, "obstacles %d" % fight_seed)
+		check_eq(square.player().cell, hex.player().cell, "départ %d" % fight_seed)
+
+
+func _build(grid: TacticalGrid, fight_seed: int) -> CombatState:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = fight_seed
+	return EncounterBuilder.build(ENCOUNTER, grid, rng)
+
+
+func _layout(state: CombatState) -> Array:
+	return state.obstacles + state.entities.map(func(entity: CombatEntity) -> Vector2i: return entity.cell)

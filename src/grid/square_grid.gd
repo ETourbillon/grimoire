@@ -47,3 +47,7 @@ func cell_polygon(cell: Vector2i) -> PackedVector2Array:
 		center + Vector2(0, half.y),
 		center + Vector2(-half.x, 0),
 	])
+
+
+func shade(cell: Vector2i) -> int:
+	return posmod(cell.x + cell.y, 2)

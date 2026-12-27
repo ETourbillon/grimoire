@@ -32,6 +32,17 @@ theme_override_font_sizes/font_size = 20
 horizontal_alignment = 2
 autowrap_mode = 3
 
+[node name="GridToggle" type="Button" parent="Ui"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -130.0
+offset_top = 16.0
+offset_right = 130.0
+offset_bottom = 72.0
+grow_horizontal = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+
 [node name="Skills" type="GridContainer" parent="Ui"]
 anchor_top = 1.0
 anchor_bottom = 1.0

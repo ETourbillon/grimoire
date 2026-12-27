@@ -1,20 +1,24 @@
 class_name EncounterBuilder
 extends RefCounted
-## Tire un board jouable à partir d'une rencontre. La même graine redonne le même combat.
+## Tire un board jouable à partir d'une rencontre. La même graine redonne le même combat,
+## avec le même terrain et les mêmes départs en cases carrées et hexagonales, pour les comparer.
 
 
-static func build(encounter: EncounterData, rng: RandomNumberGenerator) -> CombatState:
+static func build(encounter: EncounterData, grid: TacticalGrid, rng: RandomNumberGenerator) -> CombatState:
 	while true:
-		var state: CombatState = _try_build(encounter, rng)
+		var state: CombatState = _try_build(encounter, grid, rng)
 		if state != null:
 			state.plan_enemies()
 			return state
 	return null
 
 
-static func _try_build(encounter: EncounterData, rng: RandomNumberGenerator) -> CombatState:
+static func _try_build(encounter: EncounterData, grid: TacticalGrid, rng: RandomNumberGenerator) -> CombatState:
 	var state: CombatState = CombatState.new()
+	# Le tirage doit convenir aux deux grilles : on garde la contrainte la plus stricte de chacune,
+	# la circulation en carrés et la distance en hexagones.
 	state.grid = SquareGrid.new(encounter.board_size)
+	var spacing: HexGrid = HexGrid.new(encounter.board_size)
 	var cells: Array[Vector2i] = _shuffled(state.grid.cells(), rng)
 	for _i: int in encounter.obstacle_count:
 		state.obstacles.append(cells.pop_back())
@@ -25,10 +29,11 @@ static func _try_build(encounter: EncounterData, rng: RandomNumberGenerator) -> 
 	state.entities.append(CombatEntity.new(encounter.player, start, true))
 	for enemy: EntityData in encounter.enemies:
 		var spot: int = cells.find_custom(func(cell: Vector2i) -> bool:
-			return state.grid.distance(start, cell) >= encounter.min_enemy_distance)
+			return spacing.distance(start, cell) >= encounter.min_enemy_distance)
 		if spot == -1:
 			return null
 		state.entities.append(CombatEntity.new(enemy, cells.pop_at(spot), false))
+	state.grid = grid
 	return state
 
 
