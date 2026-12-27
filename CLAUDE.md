@@ -13,7 +13,7 @@ Prototype, étape 1 « Le combat » : une grille, des PA et PM, une arme, trois 
 
 ## Règles d'architecture
 
-- **Grille :** toute la logique passe par `TacticalGrid` (`src/grid/`). Aucun calcul propre aux cases carrées ailleurs que dans `SquareGrid`, car les hexagones restent à tester.
+- **Grille :** toute la logique passe par `TacticalGrid` (`src/grid/`). `SquareGrid` et `HexGrid` sont interchangeables et jouables côte à côte, le temps de choisir : aucun calcul propre à une forme de case ailleurs que dans sa classe.
 - **Modificateurs :** un seul pipeline, un seul format pour l'arbre, les objets, les pouvoirs et l'environnement.
 - **Contenu en données :** compétences, armes, ennemis et réactions chimiques vivent dans des fichiers de données, pas dans le code.
 - **Règles séparées de l'affichage :** les règles de jeu tournent sans scène, pour être testées et simulées.
@@ -38,7 +38,7 @@ Prototype, étape 1 « Le combat » : une grille, des PA et PM, une arme, trois 
 ```bash
 godot --headless --path . --import                                   # après un clone ou un nouveau class_name
 godot --headless --path . --script res://tests/run_tests.gd          # tests
-godot --headless --path . --script res://tools/simulate.gd -- 30 1   # 30 combats simulés à partir de la graine 1
+godot --headless --path . --script res://tools/simulate.gd -- 30 1   # 30 combats simulés à partir de la graine 1, ajouter `hex` pour les hexagones
 GODOT=godot tools/build_web.sh                                       # export web dans build/web
 ```
 

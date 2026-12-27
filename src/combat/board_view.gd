@@ -9,8 +9,7 @@ const STEP_TIME: float = 0.09
 const IMPACT_TIME: float = 0.28
 const FONT_SIZE: int = 20
 
-const COLOR_EVEN: Color = Color("2f2740")
-const COLOR_ODD: Color = Color("372e4b")
+const COLORS_GROUND: Array[Color] = [Color("2f2740"), Color("372e4b"), Color("292238")]
 const COLOR_EDGE: Color = Color("5b4d78")
 const COLOR_OBSTACLE_TOP: Color = Color("6b6078")
 const COLOR_OBSTACLE_SIDE: Color = Color("463d52")
@@ -119,7 +118,7 @@ func _draw() -> void:
 
 func _draw_ground(cell: Vector2i) -> void:
 	var outline: PackedVector2Array = state.grid.cell_polygon(cell)
-	draw_colored_polygon(outline, COLOR_EVEN if (cell.x + cell.y) % 2 == 0 else COLOR_ODD)
+	draw_colored_polygon(outline, COLORS_GROUND[state.grid.shade(cell)])
 	for _hit: int in danger.count(cell):
 		draw_colored_polygon(outline, COLOR_DANGER)
 	if cell in options:
@@ -133,7 +132,9 @@ func _draw_ground(cell: Vector2i) -> void:
 func _draw_obstacle(cell: Vector2i) -> void:
 	var base: PackedVector2Array = state.grid.cell_polygon(cell)
 	var lift: Vector2 = Vector2(0, -30)
-	draw_colored_polygon(PackedVector2Array([base[1], base[2], base[3], base[3] + lift, base[2] + lift, base[1] + lift]), COLOR_OBSTACLE_SIDE)
+	for i: int in base.size():
+		var next: Vector2 = base[(i + 1) % base.size()]
+		draw_colored_polygon(PackedVector2Array([base[i], next, next + lift, base[i] + lift]), COLOR_OBSTACLE_SIDE)
 	draw_colored_polygon(Transform2D(0, lift) * base, COLOR_OBSTACLE_TOP)
 
 

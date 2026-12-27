@@ -1,17 +1,20 @@
 extends SceneTree
 ## Joue des combats avec deux joueurs automatiques, pour repérer un déséquilibre.
 ## Le prudent tient compte des attaques annoncées, le fonceur les ignore.
-## godot --headless --path . --script res://tools/simulate.gd -- [combats] [première graine]
+## godot --headless --path . --script res://tools/simulate.gd -- [combats] [première graine] [hex]
 
 const ENCOUNTER: String = "res://data/encounters/first_fight.tres"
 const BEAM: int = 5
 const MAX_TURNS: int = 30
+
+var _hexagonal: bool = false
 
 
 func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var fights: int = int(args[0]) if args.size() > 0 else 20
 	var first_seed: int = int(args[1]) if args.size() > 1 else 1
+	_hexagonal = "hex" in args
 	_run("prudent", 1.0, fights, first_seed)
 	_run("fonceur", 0.0, fights, first_seed)
 	quit()
@@ -25,7 +28,9 @@ func _run(label: String, caution: float, fights: int, first_seed: int) -> void:
 	for fight: int in fights:
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = first_seed + fight
-		var state: CombatState = EncounterBuilder.build(load(ENCOUNTER), rng)
+		var encounter: EncounterData = load(ENCOUNTER)
+		var grid: TacticalGrid = HexGrid.new(encounter.board_size) if _hexagonal else SquareGrid.new(encounter.board_size)
+		var state: CombatState = EncounterBuilder.build(encounter, grid, rng)
 		while state.outcome() == CombatState.Outcome.ONGOING and state.turn <= MAX_TURNS:
 			var plan: Dictionary = _best_turn(state, caution)
 			state = plan["state"]

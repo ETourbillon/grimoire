@@ -7,6 +7,7 @@ const NO_CELL: Vector2i = BoardView.NO_CELL
 
 var _state: CombatState
 var _seed: int = 0
+var _hexagonal: bool = false
 var _busy: bool = false
 var _skill: SkillData = null
 ## Déplacement ou visée en attente de confirmation.
@@ -23,6 +24,7 @@ var _skill_buttons: Array[Button] = []
 @onready var _forecast: Label = $Ui/EndTurn/Forecast
 @onready var _end_turn: Button = $Ui/EndTurn/Button
 @onready var _skills: GridContainer = $Ui/Skills
+@onready var _grid_toggle: Button = $Ui/GridToggle
 @onready var _version: Label = $Ui/Version
 @onready var _result: Control = $Ui/Result
 @onready var _result_title: Label = $Ui/Result/Box/Title
@@ -32,6 +34,7 @@ var _skill_buttons: Array[Button] = []
 func _ready() -> void:
 	_board.cell_tapped.connect(_on_cell_tapped)
 	_end_turn.pressed.connect(_on_end_turn_pressed)
+	_grid_toggle.pressed.connect(_on_grid_toggle_pressed)
 	$Ui/Result/Box/Retry.pressed.connect(func() -> void: _start(_seed))
 	$Ui/Result/Box/New.pressed.connect(func() -> void: _start(_random_seed()))
 	var selected_style: StyleBoxFlat = StyleBoxFlat.new()
@@ -56,9 +59,12 @@ func _start(new_seed: int) -> void:
 	_seed = new_seed
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = _seed
-	_state = EncounterBuilder.build(encounter, rng)
+	var grid: TacticalGrid = HexGrid.new(encounter.board_size) if _hexagonal else SquareGrid.new(encounter.board_size)
+	_state = EncounterBuilder.build(encounter, grid, rng)
+	_grid_toggle.text = "Essayer en %s" % ("carrés" if _hexagonal else "hexagones")
 	_damage_received.clear()
-	_version.text = "Version %s · combat n° %d" % [ProjectSettings.get_setting("application/config/version"), _seed]
+	_version.text = "Version %s · combat n° %d · %s" % [
+		ProjectSettings.get_setting("application/config/version"), _seed, "hexagones" if _hexagonal else "carrés"]
 	_result.hide()
 	_busy = false
 	_board.show_state(_state)
@@ -70,6 +76,14 @@ func _random_seed() -> int:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.randomize()
 	return rng.randi_range(1, 9999)
+
+
+## Recommence avec la même graine sur l'autre type de cases.
+func _on_grid_toggle_pressed() -> void:
+	if _busy:
+		return
+	_hexagonal = not _hexagonal
+	_start(_seed)
 
 
 func _on_skill_pressed(skill: SkillData) -> void:
@@ -195,6 +209,7 @@ func _refresh() -> void:
 		_skill_buttons[i].disabled = _busy or not _state.can_pay(CombatState.PLAYER, skill)
 		_skill_buttons[i].set_pressed_no_signal(skill == _skill)
 	_end_turn.disabled = _busy
+	_grid_toggle.disabled = _busy
 	if _busy:
 		_forecast.text = ""
 		_info.text = ""

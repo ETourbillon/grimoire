@@ -1,7 +1,7 @@
 class_name TacticalGrid
 extends RefCounted
 ## Interface unique de la grille : toute la logique de jeu passe par elle.
-## Une grille hexagonale pourra remplacer SquareGrid sans toucher au reste.
+## SquareGrid et HexGrid sont interchangeables.
 
 var size: Vector2i
 
@@ -69,3 +69,9 @@ func local_to_cell(_point: Vector2) -> Vector2i:
 func cell_polygon(_cell: Vector2i) -> PackedVector2Array:
 	assert(false, "À définir par la grille concrète")
 	return PackedVector2Array()
+
+
+## Teinte de la case, entre 0 et 2. Deux voisines n'ont jamais la même.
+func shade(_cell: Vector2i) -> int:
+	assert(false, "À définir par la grille concrète")
+	return 0
