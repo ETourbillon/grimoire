@@ -1,0 +1,61 @@
+class_name CombatLog
+extends RefCounted
+## Raconte les événements du combat, une ligne par fait, en BBCode.
+
+const COLOR_LOSS: String = "#ff6b5e"
+const COLOR_MUTED: String = "#8f84a3"
+
+var lines: PackedStringArray = []
+
+## Dernier dégât écrit : les coups suivants de la même attaque s'y ajoutent.
+var _last_damage: CombatEvent = null
+var _damage_total: int = 0
+var _damage_hits: int = 0
+
+
+func start_turn(turn: int) -> void:
+	_last_damage = null
+	lines.append("[color=%s]— Tour %d —[/color]" % [COLOR_MUTED, turn])
+
+
+func add(event: CombatEvent, state: CombatState) -> void:
+	var who: String = _name(event.entity, state)
+	if event.kind == CombatEvent.Kind.DAMAGE:
+		_add_damage(event, who)
+		return
+	_last_damage = null
+	match event.kind:
+		CombatEvent.Kind.MOVE:
+			lines.append("%s se déplace de %s" % [who, _cells_text(event.cells.size())])
+		CombatEvent.Kind.PUSH:
+			lines.append("  %s recule de %s" % [who, _cells_text(event.cells.size())])
+		CombatEvent.Kind.SKILL:
+			lines.append("%s utilise %s%s" % [who, event.skill.display_name, "" if event.amount > 0 else ", dans le vide"])
+		CombatEvent.Kind.DEATH:
+			lines.append("  %s [color=%s]meurt[/color]" % [who, COLOR_LOSS])
+
+
+func _add_damage(event: CombatEvent, who: String) -> void:
+	var same_attack: bool = _last_damage != null and _last_damage.entity == event.entity \
+		and _last_damage.source == event.source and _last_damage.collision == event.collision
+	if same_attack:
+		lines.remove_at(lines.size() - 1)
+	else:
+		_damage_total = 0
+		_damage_hits = 0
+	_last_damage = event
+	_damage_total += event.amount
+	_damage_hits += 1
+	var detail: String = " (%d coups)" % _damage_hits if _damage_hits > 1 else ""
+	if event.collision:
+		detail = " (choc)"
+	lines.append("  %s [color=%s]-%d PV[/color]%s" % [who, COLOR_LOSS, _damage_total, detail])
+
+
+func _name(index: int, state: CombatState) -> String:
+	var entity: CombatEntity = state.entities[index]
+	return "[color=#%s]%s[/color]" % [entity.data.color.lightened(0.25).to_html(false), entity.label()]
+
+
+func _cells_text(count: int) -> String:
+	return "%d case%s" % [count, "s" if count > 1 else ""]

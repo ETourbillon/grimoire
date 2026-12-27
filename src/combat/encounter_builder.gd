@@ -32,7 +32,10 @@ static func _try_build(encounter: EncounterData, grid: TacticalGrid, rng: Random
 			return spacing.distance(start, cell) >= encounter.min_enemy_distance)
 		if spot == -1:
 			return null
-		state.entities.append(CombatEntity.new(enemy, cells.pop_at(spot), false))
+		var entity: CombatEntity = CombatEntity.new(enemy, cells.pop_at(spot), false)
+		if encounter.enemies.count(enemy) > 1:
+			entity.number = 1 + state.entities.filter(func(other: CombatEntity) -> bool: return other.data == enemy).size()
+		state.entities.append(entity)
 	state.grid = grid
 	return state
 

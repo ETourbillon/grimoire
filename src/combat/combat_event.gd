@@ -8,7 +8,11 @@ var kind: Kind
 var entity: int
 ## Entité à l'origine de l'événement.
 var source: int = -1
+## Dégâts infligés, ou nombre de cibles touchées pour une compétence.
 var amount: int = 0
+var skill: SkillData = null
+## Dégâts dus à un choc, pas au coup lui-même.
+var collision: bool = false
 ## Cases parcourues, ou cases touchées pour une compétence.
 var cells: Array[Vector2i] = []
 

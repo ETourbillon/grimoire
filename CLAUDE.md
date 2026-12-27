@@ -25,6 +25,7 @@ Prototype, étape 1 « Le combat » : une grille, des PA et PM, une arme, trois 
 - `CombatState` porte toutes les règles, sans affichage ni hasard. Pour prévoir une action, la jouer sur une copie (`copy()`) : l'écran et les simulations font ainsi.
 - Une compétence se vise par une direction depuis son lanceur, pas par une case : une attaque annoncée suit l'ennemi qu'on repousse.
 - Phase ennemie : toutes les attaques annoncées se résolvent, puis chaque ennemi se place et annonce la suivante. Un poursuivant (`pursues`) court au moment de frapper.
+- Toute action produit des `CombatEvent` : l'animation et le journal (`CombatLog`) n'ont pas d'autre source. Une nouvelle mécanique doit donc émettre les siens.
 - Contenu : `data/` (compétences, armes, entités, rencontres), en `.tres` modifiables dans l'inspecteur. Après un réglage, relancer la simulation : le prudent doit gagner en perdant des PV, le fonceur doit parfois mourir, et aucune compétence ne doit disparaître.
 
 ## Conventions

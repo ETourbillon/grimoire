@@ -16,10 +16,13 @@ var _pending_direction: Vector2i = Vector2i.ZERO
 var _inspected: int = -1
 ## Dégâts reçus par le joueur, par nom d'ennemi.
 var _damage_received: Dictionary[String, int] = {}
+var _log: CombatLog = CombatLog.new()
 var _skill_buttons: Array[Button] = []
 
 @onready var _board: BoardView = $Board
 @onready var _stats: Label = $Ui/Stats
+@onready var _log_panel: ScrollContainer = $Ui/Log
+@onready var _log_text: RichTextLabel = $Ui/Log/Text
 @onready var _info: Label = $Ui/Info
 @onready var _forecast: Label = $Ui/EndTurn/Forecast
 @onready var _end_turn: Button = $Ui/EndTurn/Button
@@ -33,6 +36,9 @@ var _skill_buttons: Array[Button] = []
 
 func _ready() -> void:
 	_board.cell_tapped.connect(_on_cell_tapped)
+	_board.event_shown.connect(_on_event_shown)
+	get_viewport().size_changed.connect(_fit_log)
+	_fit_log()
 	_end_turn.pressed.connect(_on_end_turn_pressed)
 	_grid_toggle.pressed.connect(_on_grid_toggle_pressed)
 	$Ui/Result/Box/Retry.pressed.connect(func() -> void: _start(_seed))
@@ -63,6 +69,9 @@ func _start(new_seed: int) -> void:
 	_state = EncounterBuilder.build(encounter, grid, rng)
 	_grid_toggle.text = "Essayer en %s" % ("carrés" if _hexagonal else "hexagones")
 	_damage_received.clear()
+	_log = CombatLog.new()
+	_log.start_turn(_state.turn)
+	_refresh_log()
 	_version.text = "Version %s · combat n° %d · %s" % [
 		ProjectSettings.get_setting("application/config/version"), _seed, "hexagones" if _hexagonal else "carrés"]
 	_result.hide()
@@ -143,7 +152,31 @@ func _on_end_turn_pressed() -> void:
 	if _state.outcome() == CombatState.Outcome.ONGOING:
 		await _board.play(_state.plan_enemies())
 		_state.start_next_turn()
+		_log.start_turn(_state.turn)
+		_refresh_log()
 	_after_events()
+
+
+func _on_event_shown(event: CombatEvent) -> void:
+	_log.add(event, _state)
+	_refresh_log()
+
+
+## Suit la dernière ligne, sauf si le joueur est remonté lire plus haut.
+func _refresh_log() -> void:
+	var bar: VScrollBar = _log_panel.get_v_scroll_bar()
+	var follows: bool = bar.value >= bar.max_value - bar.page - 4.0
+	_log_text.text = "\n".join(_log.lines)
+	if follows:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_log_panel.scroll_vertical = int(bar.max_value)
+
+
+## Occupe le coin libre au-dessus du bord gauche du board, plus haut quand l'écran est plus large.
+func _fit_log() -> void:
+	var extra_width: float = get_viewport_rect().size.x - 1280.0
+	_log_panel.size.y = clampf(200.0 + extra_width / 5.0, 120.0, 440.0)
 
 
 func _perform(events: Array[CombatEvent]) -> void:
@@ -202,7 +235,7 @@ func _preview() -> CombatState:
 
 func _refresh() -> void:
 	var player: CombatEntity = _state.player()
-	_stats.text = "PV %d / %d\nPA %d / %d\nPM %d / %d" % [
+	_stats.text = "PV %d / %d    PA %d / %d    PM %d / %d" % [
 		player.hp, player.data.max_hp, player.ap, player.data.max_ap, player.mp, player.data.max_mp]
 	for i: int in _skill_buttons.size():
 		var skill: SkillData = player.data.skills[i]
@@ -276,7 +309,7 @@ func _refresh_info() -> void:
 		var plan: String = "Ne prépare rien."
 		if enemy.intent != null:
 			plan = "Prépare : %s. %s" % [enemy.intent.display_name, enemy.intent.description]
-		_info.text = "%s\n%s\n%s" % [enemy.data.display_name, enemy.data.description, plan]
+		_info.text = "%s\n%s\n%s" % [enemy.label(), enemy.data.description, plan]
 	elif _pending_cell != NO_CELL:
 		_info.text = "Touche encore pour te déplacer."
 	else:
