@@ -22,7 +22,7 @@ Prototype, étape 1 « Le combat » : une grille, des PA et PM, une arme, trois 
 
 ## Conventions
 
-- Godot 4.7.2, GDScript typé partout. Changer de version : `GODOT_VERSION` dans `.github/workflows/web.yml` et l'éditeur local, ensemble.
+- Godot 4.8, GDScript typé partout. Changer de version : `GODOT_VERSION` dans `.github/workflows/web.yml` et l'éditeur local, ensemble.
 - Identifiants en anglais, commentaires et textes affichés en français.
 - Versionner les fichiers `.uid` et `.import`, jamais `.godot/`.
 
