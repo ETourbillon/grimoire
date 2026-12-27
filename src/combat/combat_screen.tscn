@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://src/combat/combat_screen.gd" id="1"]
 [ext_resource type="Script" path="res://src/combat/board_view.gd" id="2"]
+[ext_resource type="PackedScene" path="res://src/ui/rotate_prompt.tscn" id="4"]
 [ext_resource type="Resource" path="res://data/encounters/first_fight.tres" id="3"]
 
 [node name="CombatScreen" type="Node2D"]
@@ -152,3 +153,5 @@ theme_override_font_sizes/normal_font_size = 18
 bbcode_enabled = true
 fit_content = true
 scroll_active = false
+
+[node name="RotatePrompt" parent="." instance=ExtResource("4")]
