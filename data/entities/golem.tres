@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="EntityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/entity_data.gd" id="script"]
+[ext_resource type="Resource" path="res://data/weapons/stone_fists.tres" id="weapon"]
+[ext_resource type="Resource" path="res://data/skills/shockwave.tres" id="shockwave"]
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="skill_script"]
+[ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+
+[sub_resource type="Resource" id="armor"]
+script = ExtResource("modifier_script")
+stat = &"damage_taken"
+value = -4.0
+
+[resource]
+script = ExtResource("script")
+display_name = "Golem"
+description = "Lent et cuirassé : chaque coup reçu perd 4 dégâts."
+max_hp = 30
+max_ap = 0
+max_mp = 3
+weapon = ExtResource("weapon")
+skills = Array[ExtResource("skill_script")]([ExtResource("shockwave")])
+modifiers = Array[ExtResource("modifier_script")]([SubResource("armor")])
+preferred_distance = 2
+color = Color(0.55, 0.55, 0.6, 1)
+token_radius = 26.0

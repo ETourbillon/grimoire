@@ -1,0 +1,210 @@
+class_name BoardView
+extends Node2D
+## Affiche le combat et anime ses événements. Ne contient aucune règle de jeu.
+
+signal cell_tapped(cell: Vector2i)
+
+const NO_CELL: Vector2i = Vector2i(-1, -1)
+const STEP_TIME: float = 0.09
+const IMPACT_TIME: float = 0.28
+const FONT_SIZE: int = 20
+
+const COLOR_EVEN: Color = Color("2f2740")
+const COLOR_ODD: Color = Color("372e4b")
+const COLOR_EDGE: Color = Color("5b4d78")
+const COLOR_OBSTACLE_TOP: Color = Color("6b6078")
+const COLOR_OBSTACLE_SIDE: Color = Color("463d52")
+const COLOR_MOVE: Color = Color(0.36, 0.58, 0.85, 0.4)
+const COLOR_AIM: Color = Color(0.79, 0.64, 0.36, 0.45)
+const COLOR_SELECTED: Color = Color(1, 0.93, 0.7, 0.75)
+const COLOR_DANGER: Color = Color(0.9, 0.2, 0.22, 0.38)
+const COLOR_HP: Color = Color("7fc46b")
+const COLOR_LOSS: Color = Color("ff6b5e")
+
+var state: CombatState
+## Cases à colorer : déplacements ou cibles possibles.
+var options: Array[Vector2i] = []
+var options_color: Color = COLOR_MOVE
+var selected: Array[Vector2i] = []
+## Cases que chaque attaque annoncée touchera. Une case peut y figurer plusieurs fois.
+var danger: Array[Vector2i] = []
+## PV perdus par entité si l'action en préparation est confirmée.
+var predicted_losses: Dictionary[int, int] = {}
+## Case où l'entité se trouvera si l'action en préparation est confirmée.
+var predicted_cells: Dictionary[int, Vector2i] = {}
+
+var _positions: Array[Vector2] = []
+var _shown_hp: Array[int] = []
+var _flash: Array[Vector2i] = []
+var _font: Font = ThemeDB.fallback_font
+
+
+func _ready() -> void:
+	get_viewport().size_changed.connect(_center)
+
+
+func show_state(new_state: CombatState) -> void:
+	state = new_state
+	_positions.clear()
+	_shown_hp.clear()
+	for entity: CombatEntity in state.entities:
+		_positions.append(state.grid.cell_to_local(entity.cell))
+		_shown_hp.append(entity.hp)
+	_center()
+	queue_redraw()
+
+
+func clear_overlays() -> void:
+	options = []
+	selected = []
+	danger = []
+	predicted_losses = {}
+	predicted_cells = {}
+	queue_redraw()
+
+
+## Joue les événements l'un après l'autre. L'état contient déjà leur résultat.
+func play(events: Array[CombatEvent]) -> void:
+	for event: CombatEvent in events:
+		match event.kind:
+			CombatEvent.Kind.MOVE, CombatEvent.Kind.PUSH:
+				for cell: Vector2i in event.cells:
+					var tween: Tween = create_tween()
+					tween.tween_method(_place.bind(event.entity), _positions[event.entity], state.grid.cell_to_local(cell), STEP_TIME)
+					await tween.finished
+			CombatEvent.Kind.SKILL:
+				_flash = event.cells
+				queue_redraw()
+				await get_tree().create_timer(IMPACT_TIME).timeout
+				_flash = []
+			CombatEvent.Kind.DAMAGE:
+				_shown_hp[event.entity] -= event.amount
+				_spawn_number(event)
+				queue_redraw()
+				await get_tree().create_timer(IMPACT_TIME).timeout
+			CombatEvent.Kind.DEATH:
+				queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var touch: InputEventScreenTouch = event as InputEventScreenTouch
+	if state == null or touch == null or not touch.pressed or touch.index != 0:
+		return
+	var cell: Vector2i = state.grid.local_to_cell(to_local(touch.position))
+	cell_tapped.emit(cell if state.grid.contains(cell) else NO_CELL)
+
+
+func _draw() -> void:
+	if state == null:
+		return
+	for cell: Vector2i in state.grid.cells():
+		_draw_ground(cell)
+	# Du fond vers l'avant, pour que les volumes se recouvrent correctement.
+	var order: Array[Dictionary] = []
+	for cell: Vector2i in state.obstacles:
+		order.append({"y": state.grid.cell_to_local(cell).y, "cell": cell})
+	for i: int in state.entities.size():
+		if _shown_hp[i] > 0:
+			order.append({"y": _positions[i].y, "entity": i})
+	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["y"] < b["y"])
+	for item: Dictionary in order:
+		if item.has("entity"):
+			_draw_token(item["entity"])
+		else:
+			_draw_obstacle(item["cell"])
+	for i: int in state.entities.size():
+		if _shown_hp[i] > 0:
+			_draw_hud(i)
+
+
+func _draw_ground(cell: Vector2i) -> void:
+	var outline: PackedVector2Array = state.grid.cell_polygon(cell)
+	draw_colored_polygon(outline, COLOR_EVEN if (cell.x + cell.y) % 2 == 0 else COLOR_ODD)
+	for _hit: int in danger.count(cell):
+		draw_colored_polygon(outline, COLOR_DANGER)
+	if cell in options:
+		draw_colored_polygon(outline, options_color)
+	if cell in selected or cell in _flash:
+		draw_colored_polygon(outline, COLOR_SELECTED)
+	outline.append(outline[0])
+	draw_polyline(outline, COLOR_EDGE, 2.0, true)
+
+
+func _draw_obstacle(cell: Vector2i) -> void:
+	var base: PackedVector2Array = state.grid.cell_polygon(cell)
+	var lift: Vector2 = Vector2(0, -30)
+	draw_colored_polygon(PackedVector2Array([base[1], base[2], base[3], base[3] + lift, base[2] + lift, base[1] + lift]), COLOR_OBSTACLE_SIDE)
+	draw_colored_polygon(Transform2D(0, lift) * base, COLOR_OBSTACLE_TOP)
+
+
+func _draw_token(index: int) -> void:
+	var data: EntityData = state.entities[index].data
+	if predicted_cells.has(index):
+		_draw_body(state.grid.cell_to_local(predicted_cells[index]), data, 0.45)
+	_draw_body(_positions[index], data, 1.0)
+
+
+func _draw_body(at: Vector2, data: EntityData, alpha: float) -> void:
+	var radius: float = data.token_radius
+	draw_set_transform(at, 0.0, Vector2(1.0, 0.5))
+	draw_circle(Vector2.ZERO, radius * 1.1, Color(0, 0, 0, 0.45 * alpha))
+	draw_set_transform(Vector2.ZERO)
+	var center: Vector2 = at + Vector2(0, -radius * 0.8)
+	draw_circle(center, radius, Color(data.color, alpha), true, -1.0, true)
+	draw_circle(center, radius, Color(0.09, 0.07, 0.11, alpha), false, 3.0, true)
+	_draw_text(center + Vector2(0, 7), data.display_name.left(1), Color(0.09, 0.07, 0.11, alpha), FONT_SIZE + 2, 0)
+
+
+func _draw_hud(index: int) -> void:
+	var entity: CombatEntity = state.entities[index]
+	var hp: int = _shown_hp[index]
+	var loss: int = mini(predicted_losses.get(index, 0), hp)
+	# Sous le pion, pour ne pas masquer celui de derrière.
+	var bar: Rect2 = Rect2(_positions[index] + Vector2(-34, 5), Vector2(68, 20))
+	var hp_width: float = bar.size.x / entity.data.max_hp
+	draw_rect(bar.grow(2), Color(0, 0, 0, 0.85))
+	draw_rect(Rect2(bar.position, Vector2(hp_width * hp, bar.size.y)), COLOR_LOSS.darkened(0.2))
+	draw_rect(Rect2(bar.position, Vector2(hp_width * (hp - loss), bar.size.y)), COLOR_HP.darkened(0.35))
+	var label: String = str(hp)
+	if loss > 0:
+		label = "%d → %d" % [hp, hp - loss] if loss < hp else "mort"
+	_draw_text(bar.get_center() + Vector2(0, 7), label, Color.WHITE, FONT_SIZE, 5)
+	if entity.intent != null:
+		var badge: Vector2 = _positions[index] + Vector2(entity.data.token_radius, -entity.data.token_radius * 1.6)
+		draw_circle(badge, 14, COLOR_LOSS.darkened(0.35), true, -1.0, true)
+		_draw_text(badge + Vector2(0, 7), str(state.hit_damage(entity, entity.intent, state.player())), Color.WHITE, FONT_SIZE - 1, 0)
+
+
+func _draw_text(at: Vector2, text: String, color: Color, size: int, outline: int) -> void:
+	var origin: Vector2 = at - Vector2(100, 0)
+	if outline > 0:
+		draw_string_outline(_font, origin, text, HORIZONTAL_ALIGNMENT_CENTER, 200, size, outline, Color(0, 0, 0, 0.9))
+	draw_string(_font, origin, text, HORIZONTAL_ALIGNMENT_CENTER, 200, size, color)
+
+
+func _place(at: Vector2, index: int) -> void:
+	_positions[index] = at
+	queue_redraw()
+
+
+func _spawn_number(event: CombatEvent) -> void:
+	var label: Label = Label.new()
+	label.text = "-%d" % event.amount
+	label.add_theme_font_size_override("font_size", 34)
+	label.add_theme_color_override("font_color", COLOR_LOSS)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 8)
+	label.position = _positions[event.entity] + Vector2(20, -80)
+	add_child(label)
+	var tween: Tween = create_tween()
+	tween.tween_property(label, "position:y", label.position.y - 40, 0.7)
+	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.7).set_ease(Tween.EASE_IN)
+	tween.tween_callback(label.queue_free)
+
+
+func _center() -> void:
+	if state == null:
+		return
+	var grid: TacticalGrid = state.grid
+	var board_center: Vector2 = (grid.cell_to_local(Vector2i.ZERO) + grid.cell_to_local(grid.size - Vector2i.ONE)) / 2.0
+	position = get_viewport_rect().size / 2.0 - board_center

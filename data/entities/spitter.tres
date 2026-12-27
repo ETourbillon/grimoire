@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EntityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/entity_data.gd" id="script"]
+[ext_resource type="Resource" path="res://data/weapons/acid.tres" id="weapon"]
+[ext_resource type="Resource" path="res://data/skills/spit.tres" id="spit"]
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="skill_script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Cracheur"
+description = "Fragile, il garde ses distances."
+max_hp = 16
+max_ap = 0
+max_mp = 3
+weapon = ExtResource("weapon")
+skills = Array[ExtResource("skill_script")]([ExtResource("spit")])
+preferred_distance = 4
+color = Color(0.42, 0.65, 0.35, 1)
+token_radius = 19.0

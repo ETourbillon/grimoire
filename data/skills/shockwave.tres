@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Onde de choc"
+description = "Frappe tout le monde à 2 cases à la ronde, alliés compris."
+ap_cost = 0
+tags = Array[StringName]([&"impact", &"area"])
+shape = 1
+reach = 2
+hits_own_side = true

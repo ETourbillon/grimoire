@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/encounter_data.gd" id="script"]
+[ext_resource type="Script" path="res://src/combat/data/entity_data.gd" id="entity_script"]
+[ext_resource type="Resource" path="res://data/entities/hero.tres" id="hero"]
+[ext_resource type="Resource" path="res://data/entities/prowler.tres" id="prowler"]
+[ext_resource type="Resource" path="res://data/entities/golem.tres" id="golem"]
+[ext_resource type="Resource" path="res://data/entities/spitter.tres" id="spitter"]
+
+[resource]
+script = ExtResource("script")
+player = ExtResource("hero")
+enemies = Array[ExtResource("entity_script")]([ExtResource("prowler"), ExtResource("prowler"), ExtResource("golem"), ExtResource("spitter")])
