@@ -116,7 +116,11 @@ func _draw() -> void:
 			_draw_obstacle(item["cell"])
 	for i: int in state.entities.size():
 		if _shown_hp[i] > 0:
-			_draw_hud(i)
+			_draw_hp(i)
+	# Par-dessus toutes les barres, pour qu'aucune menace ne soit cachée.
+	for i: int in state.entities.size():
+		if _shown_hp[i] > 0:
+			_draw_marks(i)
 
 
 func _draw_ground(cell: Vector2i) -> void:
@@ -163,7 +167,7 @@ func _facing(entity: CombatEntity, at: Vector2) -> float:
 	return -1.0 if not entity.is_player and _positions[CombatState.PLAYER].x < at.x else 1.0
 
 
-func _draw_hud(index: int) -> void:
+func _draw_hp(index: int) -> void:
 	var entity: CombatEntity = state.entities[index]
 	var hp: int = _shown_hp[index]
 	var loss: int = mini(predicted_losses.get(index, 0), hp)
@@ -177,11 +181,17 @@ func _draw_hud(index: int) -> void:
 	if loss > 0:
 		label = "%d → %d" % [hp, hp - loss] if loss < hp else "mort"
 	_draw_text(bar.get_center() + Vector2(0, 6), label, Color.WHITE, FONT_SIZE - 2, 5)
+
+
+## Numéro de l'entité et dégâts annoncés, dans le dos pour laisser voir la tête.
+func _draw_marks(index: int) -> void:
+	var entity: CombatEntity = state.entities[index]
+	var at: Vector2 = _positions[index]
+	var back: float = -_facing(entity, at)
 	if entity.number > 0:
-		_draw_text(bar.position + Vector2(-10, 14), str(entity.number), entity.data.color.lightened(0.4), FONT_SIZE, 6)
+		_draw_text(at + Vector2(39.0 * back, 20), str(entity.number), entity.data.color.lightened(0.4), FONT_SIZE, 6)
 	if entity.intent != null:
-		# Dans le dos, pour laisser voir la tête.
-		var badge: Vector2 = _positions[index] + Vector2(-32.0 * _facing(entity, _positions[index]), -24)
+		var badge: Vector2 = at + Vector2(32.0 * back, -24)
 		draw_circle(badge, 13, COLOR_LOSS.darkened(0.35), true, -1.0, true)
 		_draw_text(badge + Vector2(0, 7), str(state.hit_damage(entity, entity.intent, state.player())), Color.WHITE, FONT_SIZE - 1, 0)
 
