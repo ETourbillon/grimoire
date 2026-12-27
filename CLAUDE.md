@@ -26,6 +26,7 @@ Prototype, étape 1 « Le combat » : une grille, des PA et PM, une arme, trois 
 - Une compétence se vise par une direction depuis son lanceur, pas par une case : une attaque annoncée suit l'ennemi qu'on repousse.
 - Phase ennemie : toutes les attaques annoncées se résolvent, puis chaque ennemi se place et annonce la suivante. Un poursuivant (`pursues`) court au moment de frapper.
 - Toute action produit des `CombatEvent` : l'animation et le journal (`CombatLog`) n'ont pas d'autre source. Une nouvelle mécanique doit donc émettre les siens.
+- Visuels : un SVG par entité dans `assets/entities/`, tourné vers la droite, les pieds au bas de l'image. Provisoires : pour en remplacer un, écraser le fichier ou changer `sprite` dans l'entité.
 - Contenu : `data/` (compétences, armes, entités, rencontres), en `.tres` modifiables dans l'inspecteur. Après un réglage, relancer la simulation : le prudent doit gagner en perdant des PV, le fonceur doit parfois mourir, et aucune compétence ne doit disparaître.
 
 ## Conventions

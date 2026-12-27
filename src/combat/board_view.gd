@@ -149,16 +149,18 @@ func _draw_token(index: int) -> void:
 
 
 func _draw_body(at: Vector2, entity: CombatEntity, alpha: float) -> void:
-	var data: EntityData = entity.data
-	var radius: float = data.token_radius
-	draw_set_transform(at, 0.0, Vector2(1.0, 0.5))
-	draw_circle(Vector2.ZERO, radius * 1.1, Color(0, 0, 0, 0.45 * alpha))
+	var texture: Texture2D = entity.data.sprite
+	var size: Vector2 = texture.get_size() * entity.data.sprite_height / texture.get_height()
+	draw_set_transform(at, 0.0, Vector2(1.0, 0.4))
+	draw_circle(Vector2.ZERO, size.x * 0.42, Color(0, 0, 0, 0.45 * alpha))
+	draw_set_transform(at, 0.0, Vector2(_facing(entity, at), 1.0))
+	draw_texture_rect(texture, Rect2(Vector2(-size.x / 2.0, 6.0 - size.y), size), false, Color(1, 1, 1, alpha))
 	draw_set_transform(Vector2.ZERO)
-	var center: Vector2 = at + Vector2(0, -radius * 0.8)
-	draw_circle(center, radius, Color(data.color, alpha), true, -1.0, true)
-	draw_circle(center, radius, Color(0.09, 0.07, 0.11, alpha), false, 3.0, true)
-	var initial: String = data.display_name.left(1) + (str(entity.number) if entity.number > 0 else "")
-	_draw_text(center + Vector2(0, 7), initial, Color(0.09, 0.07, 0.11, alpha), FONT_SIZE + 2, 0)
+
+
+## 1 vers la droite, -1 vers la gauche. Les ennemis regardent le joueur.
+func _facing(entity: CombatEntity, at: Vector2) -> float:
+	return -1.0 if not entity.is_player and _positions[CombatState.PLAYER].x < at.x else 1.0
 
 
 func _draw_hud(index: int) -> void:
@@ -166,7 +168,7 @@ func _draw_hud(index: int) -> void:
 	var hp: int = _shown_hp[index]
 	var loss: int = mini(predicted_losses.get(index, 0), hp)
 	# Sous le pion, pour ne pas masquer celui de derrière.
-	var bar: Rect2 = Rect2(_positions[index] + Vector2(-34, 5), Vector2(68, 20))
+	var bar: Rect2 = Rect2(_positions[index] + Vector2(-30, 6), Vector2(60, 15))
 	var hp_width: float = bar.size.x / entity.data.max_hp
 	draw_rect(bar.grow(2), Color(0, 0, 0, 0.85))
 	draw_rect(Rect2(bar.position, Vector2(hp_width * hp, bar.size.y)), COLOR_LOSS.darkened(0.2))
@@ -174,10 +176,13 @@ func _draw_hud(index: int) -> void:
 	var label: String = str(hp)
 	if loss > 0:
 		label = "%d → %d" % [hp, hp - loss] if loss < hp else "mort"
-	_draw_text(bar.get_center() + Vector2(0, 7), label, Color.WHITE, FONT_SIZE, 5)
+	_draw_text(bar.get_center() + Vector2(0, 6), label, Color.WHITE, FONT_SIZE - 2, 5)
+	if entity.number > 0:
+		_draw_text(bar.position + Vector2(-10, 14), str(entity.number), entity.data.color.lightened(0.4), FONT_SIZE, 6)
 	if entity.intent != null:
-		var badge: Vector2 = _positions[index] + Vector2(entity.data.token_radius, -entity.data.token_radius * 1.6)
-		draw_circle(badge, 14, COLOR_LOSS.darkened(0.35), true, -1.0, true)
+		# Dans le dos, pour laisser voir la tête.
+		var badge: Vector2 = _positions[index] + Vector2(-32.0 * _facing(entity, _positions[index]), -24)
+		draw_circle(badge, 13, COLOR_LOSS.darkened(0.35), true, -1.0, true)
 		_draw_text(badge + Vector2(0, 7), str(state.hit_damage(entity, entity.intent, state.player())), Color.WHITE, FONT_SIZE - 1, 0)
 
 
