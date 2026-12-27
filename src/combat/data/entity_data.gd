@@ -12,5 +12,7 @@ extends Resource
 ## Distance au joueur que l'IA cherche à tenir.
 @export var preferred_distance: int = 1
 @export var color: Color = Color.WHITE
-## Taille du pion à l'écran, en pixels.
-@export var token_radius: float = 22.0
+## Visuel tourné vers la droite, les pieds au bas de l'image.
+@export var sprite: Texture2D
+## Hauteur du visuel sur le board, en pixels. Au-delà de 60, il masque la case de derrière.
+@export var sprite_height: float = 60.0

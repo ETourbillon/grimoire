@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="EntityData" format=3]
 
 [ext_resource type="Script" path="res://src/combat/data/entity_data.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/entities/spitter.svg" id="sprite"]
 [ext_resource type="Resource" path="res://data/weapons/acid.tres" id="weapon"]
 [ext_resource type="Resource" path="res://data/skills/spit.tres" id="spit"]
 [ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="skill_script"]
@@ -16,4 +17,5 @@ weapon = ExtResource("weapon")
 skills = Array[ExtResource("skill_script")]([ExtResource("spit")])
 preferred_distance = 4
 color = Color(0.42, 0.65, 0.35, 1)
-token_radius = 19.0
+sprite = ExtResource("sprite")
+sprite_height = 46.0
