@@ -31,13 +31,18 @@ func add(event: CombatEvent, state: CombatState) -> void:
 			lines.append("  %s recule de %s" % [who, _cells_text(event.cells.size())])
 		CombatEvent.Kind.SKILL:
 			lines.append("%s utilise %s%s" % [who, event.skill.display_name, "" if event.amount > 0 else ", dans le vide"])
+		CombatEvent.Kind.STATUS:
+			lines.append("  %s : [color=#%s]%s +%d[/color]" % [
+				who, event.status.color.to_html(false), event.status.display_name.to_lower(), event.amount])
+		CombatEvent.Kind.BLAST:
+			lines.append("  [color=%s]Explosion ![/color]" % COLOR_LOSS)
 		CombatEvent.Kind.DEATH:
 			lines.append("  %s [color=%s]meurt[/color]" % [who, COLOR_LOSS])
 
 
 func _add_damage(event: CombatEvent, who: String) -> void:
 	var same_attack: bool = _last_damage != null and _last_damage.entity == event.entity \
-		and _last_damage.source == event.source and _last_damage.collision == event.collision
+		and _last_damage.source == event.source and _last_damage.cause == event.cause
 	if same_attack:
 		lines.remove_at(lines.size() - 1)
 	else:
@@ -47,8 +52,13 @@ func _add_damage(event: CombatEvent, who: String) -> void:
 	_damage_total += event.amount
 	_damage_hits += 1
 	var detail: String = " (%d coups)" % _damage_hits if _damage_hits > 1 else ""
-	if event.collision:
-		detail = " (choc)"
+	match event.cause:
+		CombatEvent.Cause.COLLISION:
+			detail = " (choc)"
+		CombatEvent.Cause.BLAST:
+			detail = " (explosion)"
+		CombatEvent.Cause.STATUS:
+			detail = " (%s)" % event.status.display_name.to_lower()
 	lines.append("  %s [color=%s]-%d PV[/color]%s" % [who, COLOR_LOSS, _damage_total, detail])
 
 

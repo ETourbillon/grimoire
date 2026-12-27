@@ -1,0 +1,102 @@
+class_name BuildScreen
+extends CanvasLayer
+## Choix de l'arme et des nœuds avant un combat. Travaille sur une copie, rendue par `confirmed`.
+
+signal confirmed(build: CharacterBuild)
+
+const COLOR_MUTED: String = "#8f84a3"
+
+var _build: CharacterBuild
+var _hero: EntityData
+var _weapon_buttons: Array[Button] = []
+
+@onready var _tree: TreeView = $Background/Tree
+@onready var _points: Label = $Background/Points
+@onready var _reset: Button = $Background/Reset
+@onready var _weapons: HBoxContainer = $Background/Side/Weapons
+@onready var _weapon_text: Label = $Background/Side/WeaponText
+@onready var _stats: Label = $Background/Side/Stats
+@onready var _grimoire: RichTextLabel = $Background/Side/Grimoire
+@onready var _back: Button = $Background/Side/Actions/Back
+
+
+func _ready() -> void:
+	_tree.node_tapped.connect(_on_node_tapped)
+	_reset.pressed.connect(func() -> void:
+		_build.nodes.clear()
+		_refresh())
+	_back.pressed.connect(hide)
+	$Background/Side/Actions/Fight.pressed.connect(func() -> void:
+		hide()
+		confirmed.emit(_build))
+
+
+func open(build: CharacterBuild, hero: EntityData, can_go_back: bool) -> void:
+	_build = build.copy()
+	_hero = hero
+	_back.visible = can_go_back
+	if _weapon_buttons.is_empty():
+		_create_weapon_buttons()
+	_refresh()
+	show()
+
+
+func _create_weapon_buttons() -> void:
+	for weapon: WeaponData in _build.catalog.weapons:
+		var button: Button = Button.new()
+		button.text = weapon.display_name
+		button.icon = weapon.wielder_sprite
+		button.add_theme_constant_override("icon_max_width", 44)
+		button.toggle_mode = true
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(0, 76)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 22)
+		var style: StyleBoxFlat = StyleBoxFlat.new()
+		style.bg_color = TreeView.COLOR_TAKEN
+		style.set_corner_radius_all(6)
+		button.add_theme_stylebox_override("pressed", style)
+		button.add_theme_color_override("font_pressed_color", Color.BLACK)
+		button.pressed.connect(func() -> void:
+			_build.weapon = weapon
+			_refresh())
+		_weapons.add_child(button)
+		_weapon_buttons.append(button)
+
+
+func _on_node_tapped(node: TreeNodeData) -> void:
+	if node in _build.nodes:
+		_build.give_back(node)
+	else:
+		_build.take(node)
+	_refresh()
+
+
+func _refresh() -> void:
+	for i: int in _weapon_buttons.size():
+		_weapon_buttons[i].set_pressed_no_signal(_build.catalog.weapons[i] == _build.weapon)
+	_tree.show_build(_build)
+	var left: int = _build.points_left()
+	_points.text = "%d point%s à dépenser" % [left, "s" if left > 1 else ""]
+	_reset.disabled = _build.nodes.is_empty()
+	_weapon_text.text = "%d dégâts. %s" % [_build.weapon.power, _build.weapon.description]
+	var hero: CombatEntity = CombatEntity.new(_hero, Vector2i.ZERO, true, _build)
+	_stats.text = "PV %d    PA %d    PM %d\nIntelligence %d    Chance %d" % [hero.hp, hero.ap, hero.mp,
+		hero.stat(StatModifier.INTELLIGENCE, 0), hero.stat(StatModifier.CHANCE, 0)]
+	var pages: PackedStringArray = []
+	for affinity: AffinityData in _build.catalog.affinities:
+		pages.append(_page(affinity, hero))
+	_grimoire.text = "\n".join(pages)
+
+
+## Une page se lit à mesure qu'on investit : rien, puis un indice, puis l'effet.
+func _page(affinity: AffinityData, hero: CombatEntity) -> String:
+	if affinity in hero.affinities:
+		return "[color=#%s]%s %d[/color]. %s" % [affinity.color.lightened(0.2).to_html(false),
+			affinity.display_name, affinity.power(hero.modifiers), affinity.description]
+	for other: AffinityData in hero.affinities:
+		if affinity in other.replaces:
+			return "[color=%s]%s, fondu dans : %s.[/color]" % [COLOR_MUTED, affinity.display_name, other.display_name]
+	if affinity.needs.keys().all(func(stat: StringName) -> bool: return hero.stat(stat, 0) > 0):
+		return "[i]%s[/i]" % affinity.hint
+	return "[color=%s]Une page illisible.[/color]" % COLOR_MUTED

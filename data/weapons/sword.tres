@@ -1,9 +1,12 @@
 [gd_resource type="Resource" script_class="WeaponData" format=3]
 
 [ext_resource type="Script" path="res://src/combat/data/weapon_data.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/entities/hero.svg" id="sprite"]
 
 [resource]
 script = ExtResource("script")
 display_name = "Épée"
+description = "Tranchante et vive."
 power = 10
 tags = Array[StringName]([&"sword", &"slashing"])
+wielder_sprite = ExtResource("sprite")

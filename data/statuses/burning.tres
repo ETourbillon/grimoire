@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="StatusData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/status_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Brûlure"
+description = "À la fin de ton tour, perd autant de PV que de charges, malgré l'armure. Puis une charge s'éteint."
+color = Color(1, 0.58, 0.25, 1)
+damage_per_charge = 1
+decay = 1

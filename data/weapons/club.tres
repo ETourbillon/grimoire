@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/weapon_data.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/entities/hero_club.svg" id="sprite"]
+[ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+
+[sub_resource type="Resource" id="mod_0"]
+script = ExtResource("modifier_script")
+stat = &"ap_cost"
+value = 1.0
+required_tags = Array[StringName]([&"multi_hit"])
+
+[resource]
+script = ExtResource("script")
+display_name = "Gourdin"
+description = "Lourd : frappe plus fort, mais Frappes multiples coûte 1 PA de plus."
+power = 12
+tags = Array[StringName]([&"club", &"bludgeoning"])
+wielder_sprite = ExtResource("sprite")
+modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0")])

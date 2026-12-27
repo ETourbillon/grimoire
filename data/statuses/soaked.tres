@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="StatusData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/status_data.gd" id="script"]
+[ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+
+[sub_resource type="Resource" id="mod_0"]
+script = ExtResource("modifier_script")
+stat = &"damage_dealt"
+value = -1.0
+
+[sub_resource type="Resource" id="mod_1"]
+script = ExtResource("modifier_script")
+stat = &"max_mp"
+value = -1.0
+
+[resource]
+script = ExtResource("script")
+display_name = "Trempé"
+description = "Jusqu'à ton prochain tour, chaque charge retire 1 dégât à ses coups et 1 PM."
+color = Color(0.45, 0.75, 1, 1)
+modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1")])

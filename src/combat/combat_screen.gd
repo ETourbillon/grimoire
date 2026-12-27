@@ -4,17 +4,18 @@ extends Node2D
 const NO_CELL: Vector2i = BoardView.NO_CELL
 
 @export var encounter: EncounterData
+@export var catalog: BuildCatalog
 
 var _state: CombatState
 var _seed: int = 0
-var _hexagonal: bool = false
+var _build: CharacterBuild
 var _busy: bool = false
 var _skill: SkillData = null
 ## Déplacement ou visée en attente de confirmation.
 var _pending_cell: Vector2i = NO_CELL
 var _pending_direction: Vector2i = Vector2i.ZERO
 var _inspected: int = -1
-## Dégâts reçus par le joueur, par nom d'ennemi.
+## Dégâts reçus par le joueur, par origine.
 var _damage_received: Dictionary[String, int] = {}
 var _log: CombatLog = CombatLog.new()
 var _skill_buttons: Array[Button] = []
@@ -27,7 +28,8 @@ var _skill_buttons: Array[Button] = []
 @onready var _forecast: Label = $Ui/EndTurn/Forecast
 @onready var _end_turn: Button = $Ui/EndTurn/Button
 @onready var _skills: GridContainer = $Ui/Skills
-@onready var _grid_toggle: Button = $Ui/GridToggle
+@onready var _change_build: Button = $Ui/ChangeBuild
+@onready var _build_screen: BuildScreen = $BuildScreen
 @onready var _version: Label = $Ui/Version
 @onready var _result: Control = $Ui/Result
 @onready var _result_title: Label = $Ui/Result/Box/Title
@@ -40,7 +42,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_log)
 	_fit_log()
 	_end_turn.pressed.connect(_on_end_turn_pressed)
-	_grid_toggle.pressed.connect(_on_grid_toggle_pressed)
+	_change_build.pressed.connect(_open_build_screen)
+	_build_screen.confirmed.connect(_on_build_confirmed)
+	$Ui/Result/Box/Build.pressed.connect(_open_build_screen)
 	$Ui/Result/Box/Retry.pressed.connect(func() -> void: _start(_seed))
 	$Ui/Result/Box/New.pressed.connect(func() -> void: _start(_random_seed()))
 	var selected_style: StyleBoxFlat = StyleBoxFlat.new()
@@ -54,26 +58,25 @@ func _ready() -> void:
 		button.add_theme_font_size_override("font_size", 20)
 		button.add_theme_stylebox_override("pressed", selected_style)
 		button.add_theme_color_override("font_pressed_color", Color.BLACK)
-		button.text = "%s\n%s" % [skill.display_name, _cost_text(skill)]
 		button.pressed.connect(_on_skill_pressed.bind(skill))
 		_skills.add_child(button)
 		_skill_buttons.append(button)
+	_build = CharacterBuild.new(catalog)
 	_start(_random_seed())
+	_open_build_screen(false)
 
 
 func _start(new_seed: int) -> void:
 	_seed = new_seed
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = _seed
-	var grid: TacticalGrid = HexGrid.new(encounter.board_size) if _hexagonal else SquareGrid.new(encounter.board_size)
-	_state = EncounterBuilder.build(encounter, grid, rng)
-	_grid_toggle.text = "Essayer en %s" % ("carrés" if _hexagonal else "hexagones")
+	_state = EncounterBuilder.build(encounter, rng, _build)
 	_damage_received.clear()
 	_log = CombatLog.new()
 	_log.start_turn(_state.turn)
 	_refresh_log()
-	_version.text = "Version %s · combat n° %d · %s" % [
-		ProjectSettings.get_setting("application/config/version"), _seed, "hexagones" if _hexagonal else "carrés"]
+	_version.text = "Version %s · combat n° %d" % [
+		ProjectSettings.get_setting("application/config/version"), _seed]
 	_result.hide()
 	_busy = false
 	_board.show_state(_state)
@@ -87,11 +90,13 @@ func _random_seed() -> int:
 	return rng.randi_range(1, 9999)
 
 
-## Recommence avec la même graine sur l'autre type de cases.
-func _on_grid_toggle_pressed() -> void:
-	if _busy:
-		return
-	_hexagonal = not _hexagonal
+func _open_build_screen(can_go_back: bool = true) -> void:
+	_build_screen.open(_build, encounter.player, can_go_back)
+
+
+## Rejoue le même combat, pour comparer les builds sur le même terrain.
+func _on_build_confirmed(build: CharacterBuild) -> void:
+	_build = build
 	_start(_seed)
 
 
@@ -144,10 +149,6 @@ func _on_end_turn_pressed() -> void:
 	_reset_selection()
 	_board.clear_overlays()
 	var attacks: Array[CombatEvent] = _state.resolve_intents()
-	for event: CombatEvent in attacks:
-		if event.kind == CombatEvent.Kind.DAMAGE and event.entity == CombatState.PLAYER:
-			var source: String = _state.entities[event.source].data.display_name
-			_damage_received[source] = _damage_received.get(source, 0) + event.amount
 	await _board.play(attacks)
 	if _state.outcome() == CombatState.Outcome.ONGOING:
 		await _board.play(_state.plan_enemies())
@@ -158,8 +159,17 @@ func _on_end_turn_pressed() -> void:
 
 
 func _on_event_shown(event: CombatEvent) -> void:
+	_count_damage(event, _state, _damage_received)
 	_log.add(event, _state)
 	_refresh_log()
+
+
+## Ajoute à `totals` les PV perdus par le joueur, par origine.
+func _count_damage(event: CombatEvent, state: CombatState, totals: Dictionary[String, int]) -> void:
+	if event.kind != CombatEvent.Kind.DAMAGE or event.entity != CombatState.PLAYER:
+		return
+	var source: String = "Tes explosions" if event.source == CombatState.PLAYER else state.entities[event.source].data.display_name
+	totals[source] = totals.get(source, 0) + event.amount
 
 
 ## Suit la dernière ligne, sauf si le joueur est remonté lire plus haut.
@@ -201,7 +211,7 @@ func _show_result() -> void:
 	_result_title.text = "Victoire au tour %d" % _state.turn if won else "Vaincu au tour %d" % _state.turn
 	var lines: PackedStringArray = []
 	if won:
-		lines.append("PV restants : %d / %d" % [_state.player().hp, _state.player().data.max_hp])
+		lines.append("PV restants : %d / %d" % [_state.player().hp, _state.player().max_hp()])
 	for source: String in _damage_received:
 		lines.append("%s : %d dégâts reçus" % [source, _damage_received[source]])
 	if _damage_received.is_empty():
@@ -221,35 +231,34 @@ func _affected(skill: SkillData, direction: Vector2i) -> Array[Vector2i]:
 	return _state.affected_cells(CombatState.PLAYER, skill, direction, _state.player().cell)
 
 
-## L'état du combat si l'action en préparation était confirmée.
-func _preview() -> CombatState:
-	var preview: CombatState = _state.copy()
+## Joue l'action en préparation sur une copie du combat.
+func _play_pending(preview: CombatState) -> Array[CombatEvent]:
 	if _pending_cell == NO_CELL:
-		return preview
+		return []
 	if _skill != null:
-		preview.use_skill(CombatState.PLAYER, _skill, _pending_direction)
-	else:
-		preview.move(CombatState.PLAYER, _pending_cell)
-	return preview
+		return preview.use_skill(CombatState.PLAYER, _skill, _pending_direction)
+	return preview.move(CombatState.PLAYER, _pending_cell)
 
 
 func _refresh() -> void:
 	var player: CombatEntity = _state.player()
 	_stats.text = "PV %d / %d    PA %d / %d    PM %d / %d" % [
-		player.hp, player.data.max_hp, player.ap, player.data.max_ap, player.mp, player.data.max_mp]
+		player.hp, player.max_hp(), player.ap, player.max_ap(), player.mp, player.max_mp()]
 	for i: int in _skill_buttons.size():
 		var skill: SkillData = player.data.skills[i]
+		_skill_buttons[i].text = "%s\n%s" % [skill.display_name, _cost_text(skill)]
 		_skill_buttons[i].disabled = _busy or not _state.can_pay(CombatState.PLAYER, skill)
 		_skill_buttons[i].set_pressed_no_signal(skill == _skill)
 	_end_turn.disabled = _busy
-	_grid_toggle.disabled = _busy
+	_change_build.disabled = _busy
 	if _busy:
 		_forecast.text = ""
 		_info.text = ""
 		return
-	var preview: CombatState = _preview()
+	var preview: CombatState = _state.copy()
+	var events: Array[CombatEvent] = _play_pending(preview)
 	_refresh_board(preview)
-	_refresh_forecast(preview)
+	_refresh_forecast(preview, events)
 	_refresh_info()
 
 
@@ -272,6 +281,7 @@ func _refresh_board(preview: CombatState) -> void:
 		var after: CombatEntity = preview.entities[i]
 		if after.hp < before.hp:
 			_board.predicted_losses[i] = before.hp - after.hp
+		_board.predicted_statuses[i] = after.statuses
 		if after.is_alive() and after.cell != before.cell:
 			_board.predicted_cells[i] = after.cell
 		# Un poursuivant n'a pas de zone : il frappera là où sera le joueur.
@@ -279,14 +289,14 @@ func _refresh_board(preview: CombatState) -> void:
 			_board.danger.append_array(preview.affected_cells(i, after.intent, after.intent_direction, after.cell))
 
 
-func _refresh_forecast(preview: CombatState) -> void:
+func _refresh_forecast(preview: CombatState, events: Array[CombatEvent]) -> void:
+	events.append_array(preview.resolve_intents())
 	var by_source: Dictionary[String, int] = {}
 	var total: int = 0
-	for event: CombatEvent in preview.resolve_intents():
-		if event.kind == CombatEvent.Kind.DAMAGE and event.entity == CombatState.PLAYER:
-			var source: String = preview.entities[event.source].data.display_name
-			by_source[source] = by_source.get(source, 0) + event.amount
-			total += event.amount
+	for event: CombatEvent in events:
+		_count_damage(event, preview, by_source)
+	for source: String in by_source:
+		total += by_source[source]
 	if preview.outcome() == CombatState.Outcome.VICTORY:
 		_forecast.text = "Victoire !"
 	elif total == 0:
@@ -295,21 +305,27 @@ func _refresh_forecast(preview: CombatState) -> void:
 		var parts: PackedStringArray = []
 		for source: String in by_source:
 			parts.append("%s %d" % [source, by_source[source]])
-		_forecast.text = "%s-%d PV à la fin du tour\n%s" % [
+		_forecast.text = "%s-%d PV d'ici la fin du tour\n%s" % [
 			"" if preview.player().is_alive() else "MORTEL : ", total, ", ".join(parts)]
 	_forecast.modulate = BoardView.COLOR_LOSS if total > 0 else Color.WHITE
 
 
 func _refresh_info() -> void:
 	if _skill != null:
-		_info.text = "%s (%s)\n%s\n%s" % [_skill.display_name, _cost_text(_skill), _skill.description,
+		var effects: PackedStringArray = [_skill.description]
+		for affinity: AffinityData in _state.player().affinities:
+			effects.append(affinity.description)
+		_info.text = "%s (%s)\n%s\n%s" % [_skill.display_name, _cost_text(_skill), "\n".join(effects),
 			"Touche une cible." if _pending_cell == NO_CELL else "Touche encore pour confirmer."]
 	elif _inspected > CombatState.PLAYER:
 		var enemy: CombatEntity = _state.entities[_inspected]
 		var plan: String = "Ne prépare rien."
 		if enemy.intent != null:
 			plan = "Prépare : %s. %s" % [enemy.intent.display_name, enemy.intent.description]
-		_info.text = "%s\n%s\n%s" % [enemy.label(), enemy.data.description, plan]
+		var lines: PackedStringArray = [enemy.label(), enemy.data.description, plan]
+		for status: StatusData in enemy.statuses:
+			lines.append("%s %d : %s" % [status.display_name, enemy.statuses[status], status.description])
+		_info.text = "\n".join(lines)
 	elif _pending_cell != NO_CELL:
 		_info.text = "Touche encore pour te déplacer."
 	else:
@@ -317,4 +333,6 @@ func _refresh_info() -> void:
 
 
 func _cost_text(skill: SkillData) -> String:
-	return "%d PA" % skill.ap_cost + (", %d PM" % skill.mp_cost if skill.mp_cost > 0 else "")
+	var player: CombatEntity = _state.player()
+	var mp_cost: int = player.skill_stat(skill, StatModifier.MP_COST)
+	return "%d PA" % player.skill_stat(skill, StatModifier.AP_COST) + (", %d PM" % mp_cost if mp_cost > 0 else "")

@@ -4,7 +4,7 @@ const HERO: EntityData = preload("res://data/entities/hero.tres")
 const PROWLER: EntityData = preload("res://data/entities/prowler.tres")
 const GOLEM: EntityData = preload("res://data/entities/golem.tres")
 const SPITTER: EntityData = preload("res://data/entities/spitter.tres")
-const ENCOUNTER: EncounterData = preload("res://data/encounters/first_fight.tres")
+const ENCOUNTER: EncounterData = preload("res://data/encounters/build_trial.tres")
 
 var _arena_mods: Array[StatModifier] = []
 
@@ -31,7 +31,7 @@ func _skill(properties: Dictionary = {}) -> SkillData:
 
 func _arena(player: EntityData, at: Vector2i) -> CombatState:
 	var state: CombatState = CombatState.new()
-	state.grid = SquareGrid.new(Vector2i(8, 8))
+	state.grid = HexGrid.new(Vector2i(8, 8))
 	state.entities.append(CombatEntity.new(player, at, true))
 	return state
 
@@ -115,7 +115,7 @@ func test_prowler_chases_the_player_unless_blocked() -> void:
 	var prowler: CombatEntity = _add(state, PROWLER, Vector2i(4, 0))
 	state.plan_enemies()
 	var blocked: CombatState = state.copy()
-	blocked.obstacles = [Vector2i(1, 0), Vector2i(0, 1)]
+	blocked.obstacles = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
 	state.resolve_intents()
 	check_eq(state.player().hp < HERO.max_hp, true, "mordu")
 	check_eq(state.grid.distance(prowler.cell, Vector2i.ZERO), 1, "au contact")
@@ -152,24 +152,16 @@ func test_outcome() -> void:
 
 func test_same_seed_gives_the_same_fight() -> void:
 	for fight_seed: int in range(1, 30):
-		var first: CombatState = _build(HexGrid.new(ENCOUNTER.board_size), fight_seed)
-		var second: CombatState = _build(HexGrid.new(ENCOUNTER.board_size), fight_seed)
+		var first: CombatState = _build(fight_seed)
+		var second: CombatState = _build(fight_seed)
 		check_eq(_layout(first), _layout(second), "graine %d" % fight_seed)
 		check_eq(_layout(first).size(), ENCOUNTER.obstacle_count + ENCOUNTER.enemies.size() + 1, "taille")
 
 
-func test_both_grids_share_terrain_and_player_start() -> void:
-	for fight_seed: int in range(1, 30):
-		var square: CombatState = _build(SquareGrid.new(ENCOUNTER.board_size), fight_seed)
-		var hex: CombatState = _build(HexGrid.new(ENCOUNTER.board_size), fight_seed)
-		check_eq(square.obstacles, hex.obstacles, "obstacles %d" % fight_seed)
-		check_eq(square.player().cell, hex.player().cell, "départ %d" % fight_seed)
-
-
-func _build(grid: TacticalGrid, fight_seed: int) -> CombatState:
+func _build(fight_seed: int) -> CombatState:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = fight_seed
-	return EncounterBuilder.build(ENCOUNTER, grid, rng)
+	return EncounterBuilder.build(ENCOUNTER, rng)
 
 
 func _layout(state: CombatState) -> Array:

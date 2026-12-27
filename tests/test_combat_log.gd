@@ -6,7 +6,7 @@ const PROWLER: EntityData = preload("res://data/entities/prowler.tres")
 
 func _state() -> CombatState:
 	var state: CombatState = CombatState.new()
-	state.grid = SquareGrid.new(Vector2i(8, 8))
+	state.grid = HexGrid.new(Vector2i(8, 8))
 	state.entities.append(CombatEntity.new(HERO, Vector2i(2, 2), true))
 	for i: int in 2:
 		var prowler: CombatEntity = CombatEntity.new(PROWLER, Vector2i(3 + i, 2), false)

@@ -10,4 +10,4 @@
 [resource]
 script = ExtResource("script")
 player = ExtResource("hero")
-enemies = Array[ExtResource("entity_script")]([ExtResource("prowler"), ExtResource("prowler"), ExtResource("golem"), ExtResource("spitter")])
+enemies = Array[ExtResource("entity_script")]([ExtResource("prowler"), ExtResource("prowler"), ExtResource("golem"), ExtResource("golem"), ExtResource("spitter"), ExtResource("spitter")])

@@ -1,41 +1,63 @@
 class_name HexGrid
-extends TacticalGrid
-## Cases hexagonales, à bord supérieur plat. Mêmes coordonnées et même losange que SquareGrid,
-## avec deux voisins de plus : la case juste au-dessus et celle juste au-dessous à l'écran.
+extends RefCounted
+## Grille du board : toute la géométrie passe par elle. Cases hexagonales à bord supérieur plat,
+## en coordonnées axiales, sur un losange vu de biais.
 
 const DIRECTIONS: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1),
 ]
 
+var size: Vector2i
 var tile_size: Vector2
 
 
 func _init(grid_size: Vector2i, hex_tile_size: Vector2 = Vector2(88, 64)) -> void:
-	super(grid_size)
+	size = grid_size
 	tile_size = hex_tile_size
 
 
+func contains(cell: Vector2i) -> bool:
+	return Rect2i(Vector2i.ZERO, size).has_point(cell)
+
+
+func cells() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for y: int in size.y:
+		for x: int in size.x:
+			result.append(Vector2i(x, y))
+	return result
+
+
+## Cases à une distance de `radius` au plus, centre compris.
+func area(center: Vector2i, radius: int) -> Array[Vector2i]:
+	return cells().filter(func(cell: Vector2i) -> bool: return distance(center, cell) <= radius)
+
+
+## Décalages vers les cases voisines. Les répéter trace une ligne droite.
 func directions() -> Array[Vector2i]:
 	return DIRECTIONS
 
 
+func neighbors(cell: Vector2i) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for direction: Vector2i in DIRECTIONS:
+		if contains(cell + direction):
+			result.append(cell + direction)
+	return result
+
+
+## Nombre de pas entre deux cases, sans tenir compte des obstacles.
 func distance(from: Vector2i, to: Vector2i) -> int:
 	var d: Vector2i = to - from
 	return maxi(maxi(absi(d.x), absi(d.y)), absi(d.x - d.y))
 
 
-func line(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	var steps: int = distance(from, to)
-	for i: int in steps + 1:
-		result.append(_round_to_cell(Vector2(from).lerp(Vector2(to), float(i) / maxi(steps, 1))))
-	return result
-
-
+## Centre de la case, dans le repère local du board.
 func cell_to_local(cell: Vector2i) -> Vector2:
 	return Vector2((cell.x - cell.y) * tile_size.x * 0.75, (cell.x + cell.y) * tile_size.y / 2.0)
 
 
+## Case sous un point du board. Peut être hors de la grille : vérifier avec `contains`.
 func local_to_cell(point: Vector2) -> Vector2i:
 	var difference: float = point.x / (tile_size.x * 0.75)
 	var sum: float = point.y * 2.0 / tile_size.y
@@ -55,6 +77,7 @@ func cell_polygon(cell: Vector2i) -> PackedVector2Array:
 	])
 
 
+## Teinte de la case, entre 0 et 2. Deux voisines n'ont jamais la même.
 func shade(cell: Vector2i) -> int:
 	return posmod(cell.x + cell.y, 3)
 
