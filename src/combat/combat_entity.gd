@@ -4,6 +4,8 @@ extends RefCounted
 var data: EntityData
 var cell: Vector2i
 var is_player: bool
+## Distingue les entités du même type. 0 si elle est seule de son espèce.
+var number: int = 0
 var hp: int
 var ap: int
 var mp: int
@@ -20,6 +22,10 @@ func _init(entity_data: EntityData, start_cell: Vector2i, player_side: bool) -> 
 	refill()
 
 
+func label() -> String:
+	return "%s %d" % [data.display_name, number] if number > 0 else data.display_name
+
+
 func is_alive() -> bool:
 	return hp > 0
 
@@ -31,6 +37,7 @@ func refill() -> void:
 
 func copy() -> CombatEntity:
 	var other: CombatEntity = CombatEntity.new(data, cell, is_player)
+	other.number = number
 	other.hp = hp
 	other.ap = ap
 	other.mp = mp

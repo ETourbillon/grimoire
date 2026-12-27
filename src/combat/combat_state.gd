@@ -185,6 +185,8 @@ func _resolve_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[
 			targets.append(target)
 	# Les plus éloignés reculent d'abord, pour ne pas bloquer ceux de devant.
 	targets.reverse()
+	cast.skill = skill
+	cast.amount = targets.size()
 	for target: int in targets:
 		for _hit: int in skill.hits:
 			if entities[target].is_alive():
@@ -194,9 +196,10 @@ func _resolve_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[
 	return events
 
 
-func _damage(target: int, source: int, amount: int, events: Array[CombatEvent]) -> void:
+func _damage(target: int, source: int, amount: int, events: Array[CombatEvent], collision: bool = false) -> void:
 	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.DAMAGE, target)
 	event.source = source
+	event.collision = collision
 	event.amount = mini(amount, entities[target].hp)
 	entities[target].hp -= event.amount
 	events.append(event)
@@ -219,6 +222,6 @@ func _push(target: int, source: int, skill: SkillData, direction: Vector2i, even
 		events.append(event)
 	var impact: int = (skill.push - event.cells.size()) * skill.collision_damage
 	if impact > 0:
-		_damage(target, source, impact, events)
+		_damage(target, source, impact, events, true)
 		if blocker != -1:
-			_damage(blocker, source, impact, events)
+			_damage(blocker, source, impact, events, true)

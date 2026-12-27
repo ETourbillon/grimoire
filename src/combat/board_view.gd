@@ -3,6 +3,8 @@ extends Node2D
 ## Affiche le combat et anime ses événements. Ne contient aucune règle de jeu.
 
 signal cell_tapped(cell: Vector2i)
+## Émis au moment où l'événement s'affiche.
+signal event_shown(event: CombatEvent)
 
 const NO_CELL: Vector2i = Vector2i(-1, -1)
 const STEP_TIME: float = 0.09
@@ -65,6 +67,7 @@ func clear_overlays() -> void:
 ## Joue les événements l'un après l'autre. L'état contient déjà leur résultat.
 func play(events: Array[CombatEvent]) -> void:
 	for event: CombatEvent in events:
+		event_shown.emit(event)
 		match event.kind:
 			CombatEvent.Kind.MOVE, CombatEvent.Kind.PUSH:
 				for cell: Vector2i in event.cells:
@@ -139,13 +142,14 @@ func _draw_obstacle(cell: Vector2i) -> void:
 
 
 func _draw_token(index: int) -> void:
-	var data: EntityData = state.entities[index].data
+	var entity: CombatEntity = state.entities[index]
 	if predicted_cells.has(index):
-		_draw_body(state.grid.cell_to_local(predicted_cells[index]), data, 0.45)
-	_draw_body(_positions[index], data, 1.0)
+		_draw_body(state.grid.cell_to_local(predicted_cells[index]), entity, 0.45)
+	_draw_body(_positions[index], entity, 1.0)
 
 
-func _draw_body(at: Vector2, data: EntityData, alpha: float) -> void:
+func _draw_body(at: Vector2, entity: CombatEntity, alpha: float) -> void:
+	var data: EntityData = entity.data
 	var radius: float = data.token_radius
 	draw_set_transform(at, 0.0, Vector2(1.0, 0.5))
 	draw_circle(Vector2.ZERO, radius * 1.1, Color(0, 0, 0, 0.45 * alpha))
@@ -153,7 +157,8 @@ func _draw_body(at: Vector2, data: EntityData, alpha: float) -> void:
 	var center: Vector2 = at + Vector2(0, -radius * 0.8)
 	draw_circle(center, radius, Color(data.color, alpha), true, -1.0, true)
 	draw_circle(center, radius, Color(0.09, 0.07, 0.11, alpha), false, 3.0, true)
-	_draw_text(center + Vector2(0, 7), data.display_name.left(1), Color(0.09, 0.07, 0.11, alpha), FONT_SIZE + 2, 0)
+	var initial: String = data.display_name.left(1) + (str(entity.number) if entity.number > 0 else "")
+	_draw_text(center + Vector2(0, 7), initial, Color(0.09, 0.07, 0.11, alpha), FONT_SIZE + 2, 0)
 
 
 func _draw_hud(index: int) -> void:
