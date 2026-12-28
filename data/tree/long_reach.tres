@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://data/tree/cadence.tres" id="cadence"]
 [ext_resource type="Resource" path="res://data/tree/fevered_reading.tres" id="fevered_reading"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Texture2D" path="res://assets/tree/long_reach.svg" id="icon"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
@@ -21,6 +22,9 @@ required_tags = Array[StringName]([&"sword", &"projection"])
 script = ExtResource("script")
 display_name = "Allonge"
 description = "Projection : +1 case de portée, +3 dégâts"
-place = Vector2i(0, 2)
+icon = ExtResource("icon")
+kind = 1
+angle = -155.0
+ring = 3
 reached_from = Array[ExtResource("script")]([ExtResource("cadence"), ExtResource("fevered_reading")])
 modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1")])

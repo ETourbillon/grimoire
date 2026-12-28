@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://data/tree/fevered_reading.tres" id="fevered_reading"]
 [ext_resource type="Resource" path="res://data/tree/cadence.tres" id="cadence"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Texture2D" path="res://assets/tree/burning_mind.svg" id="icon"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
@@ -24,6 +25,9 @@ value = -8.0
 script = ExtResource("script")
 display_name = "Esprit incandescent"
 description = "+2 intelligence\n+1 PA, -8 PV max"
-place = Vector2i(1, 2)
+icon = ExtResource("icon")
+kind = 2
+angle = -25.0
+ring = 3
 reached_from = Array[ExtResource("script")]([ExtResource("fevered_reading"), ExtResource("cadence")])
 modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1"), SubResource("mod_2")])

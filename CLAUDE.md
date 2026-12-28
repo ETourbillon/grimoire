@@ -32,6 +32,7 @@ Prototype, étape 2 « Le build » : trois compétences, deux armes, deux affini
 ## Build
 
 - `CharacterBuild` (`src/build/`) assemble une arme et des nœuds pris dans `data/build_catalog.tres`. Il ne fait qu'émettre des `StatModifier`, que `CombatEntity` ajoute à ceux de la créature.
+- L'arbre est un cercle : `angle` donne le secteur d'un nœud, `ring` son degré de spécialisation, `kind` sa forme. `TreeView` ne montre que des icônes (`assets/tree/`, provisoires), le détail s'affiche à côté.
 - Tout chiffre d'une entité ou d'une compétence se lit par `stat()` ou `skill_stat()`, jamais directement dans les données : l'arbre, l'arme et les états peuvent le modifier.
 - Une affinité (`data/affinities/`) s'éveille quand ses statistiques atteignent un seuil, et transforme toutes les attaques. L'arbre ne l'annonce pas : seul le grimoire donne des indices. Un mélange remplace les éléments purs.
 - Un état (`data/statuses/`) se compte en charges et émet lui aussi des modificateurs.

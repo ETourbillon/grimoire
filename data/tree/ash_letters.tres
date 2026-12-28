@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://src/build/data/tree_node_data.gd" id="script"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Texture2D" path="res://assets/tree/ash_letters.svg" id="icon"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
@@ -17,5 +18,7 @@ value = 1.0
 script = ExtResource("script")
 display_name = "Lettres de cendre"
 description = "+1 intelligence\n+1 dégât"
-place = Vector2i(1, 0)
+icon = ExtResource("icon")
+angle = -45.0
+ring = 1
 modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1")])

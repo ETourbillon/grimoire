@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://data/tree/fair_current.tres" id="fair_current"]
 [ext_resource type="Resource" path="res://data/tree/momentum.tres" id="momentum"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Texture2D" path="res://assets/tree/good_star.svg" id="icon"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
@@ -19,6 +20,9 @@ value = -1.0
 script = ExtResource("script")
 display_name = "Bonne étoile"
 description = "+2 chance\n-1 dégât par coup reçu"
-place = Vector2i(2, 2)
+icon = ExtResource("icon")
+kind = 1
+angle = 25.0
+ring = 3
 reached_from = Array[ExtResource("script")]([ExtResource("fair_current"), ExtResource("momentum")])
 modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1")])

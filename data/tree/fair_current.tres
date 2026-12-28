@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://src/build/data/tree_node_data.gd" id="script"]
 [ext_resource type="Resource" path="res://data/tree/lucky_hand.tres" id="lucky_hand"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Texture2D" path="res://assets/tree/fair_current.svg" id="icon"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
@@ -18,6 +19,9 @@ value = 1.0
 script = ExtResource("script")
 display_name = "Courant favorable"
 description = "+1 chance\n+1 PM"
-place = Vector2i(2, 1)
+icon = ExtResource("icon")
+kind = 1
+angle = 62.0
+ring = 2
 reached_from = Array[ExtResource("script")]([ExtResource("lucky_hand")])
 modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1")])

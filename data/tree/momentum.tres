@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://src/build/data/tree_node_data.gd" id="script"]
 [ext_resource type="Resource" path="res://data/tree/heavy_arm.tres" id="heavy_arm"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Texture2D" path="res://assets/tree/momentum.svg" id="icon"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
@@ -20,6 +21,9 @@ required_tags = Array[StringName]([&"club", &"impact"])
 script = ExtResource("script")
 display_name = "Élan"
 description = "Frappe lourde : +1 case de recul, plus de coût en PM"
-place = Vector2i(3, 1)
+icon = ExtResource("icon")
+kind = 1
+angle = 118.0
+ring = 2
 reached_from = Array[ExtResource("script")]([ExtResource("heavy_arm")])
 modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1")])

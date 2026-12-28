@@ -27,6 +27,32 @@ func take(node: TreeNodeData) -> bool:
 	return true
 
 
+## Nœuds à prendre pour atteindre celui-ci, lui compris, dans l'ordre et par le plus court chemin.
+func route_to(node: TreeNodeData) -> Array[TreeNodeData]:
+	if node in nodes:
+		return []
+	var routes: Array[Array] = [[node]]
+	var seen: Array[TreeNodeData] = [node]
+	while not routes.is_empty():
+		var route: Array = routes.pop_front()
+		if _is_reached(route[0]):
+			return Array(route, TYPE_OBJECT, &"Resource", TreeNodeData)
+		for from: TreeNodeData in route[0].reached_from:
+			if from not in seen:
+				seen.append(from)
+				routes.append([from] + route)
+	return []
+
+
+## Prend un nœud et ceux qui y mènent, ou rien si les points manquent.
+func take_route(node: TreeNodeData) -> bool:
+	var route: Array[TreeNodeData] = route_to(node)
+	if route.is_empty() or route.size() > points_left():
+		return false
+	nodes.append_array(route)
+	return true
+
+
 ## Rend un nœud, avec ceux qu'on ne peut plus atteindre sans lui.
 func give_back(node: TreeNodeData) -> void:
 	nodes.erase(node)

@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://data/tree/momentum.tres" id="momentum"]
 [ext_resource type="Resource" path="res://data/tree/fair_current.tres" id="fair_current"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Texture2D" path="res://assets/tree/shatter.svg" id="icon"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
@@ -15,6 +16,9 @@ required_tags = Array[StringName]([&"club"])
 script = ExtResource("script")
 display_name = "Fracas"
 description = "+4 dégâts de choc par case de recul empêchée"
-place = Vector2i(3, 2)
+icon = ExtResource("icon")
+kind = 1
+angle = 155.0
+ring = 3
 reached_from = Array[ExtResource("script")]([ExtResource("momentum"), ExtResource("fair_current")])
 modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0")])

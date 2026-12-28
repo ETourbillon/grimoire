@@ -93,6 +93,30 @@ func test_giving_back_a_node_returns_what_depended_on_it() -> void:
 	check_eq(_node("long_reach") in build.nodes, true, "encore atteint par l'autre chemin")
 
 
+func test_route_takes_the_shortest_path_or_nothing() -> void:
+	var build: CharacterBuild = _build(["ash_letters", "fevered_reading"])
+	check_eq(build.route_to(_node("long_reach")), [_node("long_reach")] as Array[TreeNodeData], "déjà à côté")
+	check_eq(build.route_to(_node("shatter")).size(), 3, "depuis le centre")
+	check_eq(build.route_to(_node("ash_letters")).size(), 0, "déjà pris")
+	check_eq(build.take_route(_node("shatter")), true, "route prise")
+	check_eq(build.points_left(), 2, "points de la route")
+	check_eq(build.take_route(_node("cadence")), true, "deux nœuds")
+	check_eq(build.take_route(_node("good_star")), false, "trop cher")
+	check_eq(build.nodes.size(), 7, "rien de pris à moitié")
+
+
+func test_tree_nodes_do_not_overlap() -> void:
+	var view: TreeView = TreeView.new()
+	view.size = Vector2(600, 684)
+	view.show_build(_build())
+	for node: TreeNodeData in CATALOG.nodes:
+		check_eq(view.node_at(view.node_position(node)), node, node.display_name)
+		check_eq(node.icon != null, true, "icône de " + node.display_name)
+		for from: TreeNodeData in node.reached_from:
+			check_eq(from.ring < node.ring, true, "vers le bord : " + node.display_name)
+	view.free()
+
+
 func test_statistics_awaken_affinities_and_their_mix_replaces_them() -> void:
 	check_eq(_build(["ash_letters"]).affinities().size(), 0, "trop peu")
 	check_eq(_build(["ash_letters", "fevered_reading"]).affinities(), [FIRE] as Array[AffinityData], "feu")
