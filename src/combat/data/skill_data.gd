@@ -8,6 +8,14 @@ enum Shape {
 	AROUND, ## Toutes les cases autour du lanceur, sans direction.
 }
 
+## Familles de capacités, telles que l'arbre les nomme. Un nœud vise une famille, jamais une compétence.
+const FAMILIES: Dictionary[StringName, String] = {
+	&"melee": "Mêlée",
+	&"thrust": "Allonge",
+	&"multi_hit": "Rafale",
+	&"impact": "Choc",
+}
+
 @export var display_name: String = ""
 @export_multiline var description: String = ""
 @export var ap_cost: int = 2
@@ -27,3 +35,11 @@ enum Shape {
 ## Le lanceur court vers le joueur au moment de frapper, au lieu de se placer à l'avance.
 @export var pursues: bool = false
 @export var hits_own_side: bool = false
+
+
+func family_names() -> PackedStringArray:
+	var names: PackedStringArray = []
+	for tag: StringName in tags:
+		if FAMILIES.has(tag):
+			names.append(FAMILIES[tag])
+	return names

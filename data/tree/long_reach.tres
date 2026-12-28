@@ -1,30 +1,23 @@
 [gd_resource type="Resource" script_class="TreeNodeData" format=3]
 
 [ext_resource type="Script" path="res://src/build/data/tree_node_data.gd" id="script"]
-[ext_resource type="Resource" path="res://data/tree/cadence.tres" id="cadence"]
-[ext_resource type="Resource" path="res://data/tree/fevered_reading.tres" id="fevered_reading"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Resource" path="res://data/tree/long_thrust.tres" id="long_thrust"]
 [ext_resource type="Texture2D" path="res://assets/tree/long_reach.svg" id="icon"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
 stat = &"reach"
 value = 1.0
-required_tags = Array[StringName]([&"sword", &"projection"])
-
-[sub_resource type="Resource" id="mod_1"]
-script = ExtResource("modifier_script")
-stat = &"damage_dealt"
-value = 3.0
-required_tags = Array[StringName]([&"sword", &"projection"])
+required_tags = Array[StringName]([&"thrust"])
 
 [resource]
 script = ExtResource("script")
 display_name = "Allonge"
-description = "Projection : +1 case de portée, +3 dégâts"
+description = "Allonge : +1 case de portée"
 icon = ExtResource("icon")
 kind = 1
-angle = -155.0
+angle = -135.0
 ring = 3
-reached_from = Array[ExtResource("script")]([ExtResource("cadence"), ExtResource("fevered_reading")])
-modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1")])
+links = Array[ExtResource("script")]([ExtResource("long_thrust")])
+modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0")])

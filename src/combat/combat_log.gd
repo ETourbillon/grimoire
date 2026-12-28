@@ -36,6 +36,8 @@ func add(event: CombatEvent, state: CombatState) -> void:
 				who, event.status.color.to_html(false), event.status.display_name.to_lower(), event.amount])
 		CombatEvent.Kind.BLAST:
 			lines.append("  [color=%s]Explosion ![/color]" % COLOR_LOSS)
+		CombatEvent.Kind.EXPOSURE:
+			lines.append("  [color=%s]%s s'attarde près de toi (tour %d)[/color]" % [COLOR_MUTED, who, event.amount])
 		CombatEvent.Kind.DEATH:
 			lines.append("  %s [color=%s]meurt[/color]" % [who, COLOR_LOSS])
 

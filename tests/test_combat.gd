@@ -136,7 +136,7 @@ func test_spitter_keeps_its_distance_and_aims_at_the_player() -> void:
 func test_preview_copy_leaves_the_fight_untouched() -> void:
 	var state: CombatState = _arena(HERO, Vector2i(3, 3))
 	var enemy: CombatEntity = _add(state, PROWLER, Vector2i(4, 3))
-	state.copy().use_skill(0, HERO.skills[0], Vector2i.RIGHT)
+	state.copy().use_skill(0, _skill(), Vector2i.RIGHT)
 	check_eq([enemy.hp, state.player().ap], [PROWLER.max_hp, HERO.max_ap])
 
 

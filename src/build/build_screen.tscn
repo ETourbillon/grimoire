@@ -129,4 +129,5 @@ offset_left = 380.0
 offset_top = 16.0
 offset_right = -300.0
 offset_bottom = -20.0
+clip_contents = true
 script = ExtResource("2")

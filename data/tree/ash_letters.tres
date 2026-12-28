@@ -6,7 +6,7 @@
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
-stat = &"intelligence"
+stat = &"faith"
 value = 1.0
 
 [sub_resource type="Resource" id="mod_1"]
@@ -17,8 +17,9 @@ value = 1.0
 [resource]
 script = ExtResource("script")
 display_name = "Lettres de cendre"
-description = "+1 intelligence\n+1 dégât"
+description = "+1 foi\n+1 dégât par coup"
 icon = ExtResource("icon")
-angle = -45.0
+angle = -22.5
 ring = 1
+is_root = true
 modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1")])

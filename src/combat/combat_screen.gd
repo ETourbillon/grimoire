@@ -47,10 +47,20 @@ func _ready() -> void:
 	$Ui/Result/Box/Build.pressed.connect(_open_build_screen)
 	$Ui/Result/Box/Retry.pressed.connect(func() -> void: _start(_seed))
 	$Ui/Result/Box/New.pressed.connect(func() -> void: _start(_random_seed()))
+	_build = CharacterBuild.new(catalog)
+	_start(_random_seed())
+	_open_build_screen(false)
+
+
+## Une compétence, un bouton : à refaire quand l'arme change.
+func _create_skill_buttons() -> void:
+	for button: Button in _skill_buttons:
+		button.queue_free()
+	_skill_buttons.clear()
 	var selected_style: StyleBoxFlat = StyleBoxFlat.new()
 	selected_style.bg_color = encounter.player.color
 	selected_style.set_corner_radius_all(3)
-	for skill: SkillData in encounter.player.skills:
+	for skill: SkillData in _state.player().skills:
 		var button: Button = Button.new()
 		button.custom_minimum_size = Vector2(226, 72)
 		button.toggle_mode = true
@@ -61,9 +71,6 @@ func _ready() -> void:
 		button.pressed.connect(_on_skill_pressed.bind(skill))
 		_skills.add_child(button)
 		_skill_buttons.append(button)
-	_build = CharacterBuild.new(catalog)
-	_start(_random_seed())
-	_open_build_screen(false)
 
 
 func _start(new_seed: int) -> void:
@@ -71,6 +78,7 @@ func _start(new_seed: int) -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = _seed
 	_state = EncounterBuilder.build(encounter, rng, _build)
+	_create_skill_buttons()
 	_damage_received.clear()
 	_log = CombatLog.new()
 	_log.start_turn(_state.turn)
@@ -245,7 +253,7 @@ func _refresh() -> void:
 	_stats.text = "PV %d / %d    PA %d / %d    PM %d / %d" % [
 		player.hp, player.max_hp(), player.ap, player.max_ap(), player.mp, player.max_mp()]
 	for i: int in _skill_buttons.size():
-		var skill: SkillData = player.data.skills[i]
+		var skill: SkillData = player.skills[i]
 		_skill_buttons[i].text = "%s\n%s" % [skill.display_name, _cost_text(skill)]
 		_skill_buttons[i].disabled = _busy or not _state.can_pay(CombatState.PLAYER, skill)
 		_skill_buttons[i].set_pressed_no_signal(skill == _skill)
@@ -264,6 +272,10 @@ func _refresh() -> void:
 
 func _refresh_board(preview: CombatState) -> void:
 	_board.clear_overlays()
+	for affinity: AffinityData in preview.player().affinities:
+		if affinity.aura_radius > 0:
+			_board.aura = _state.grid.area(preview.player().cell, affinity.aura_radius)
+			_board.aura_color = affinity.color
 	if _skill != null:
 		_board.options_color = BoardView.COLOR_AIM
 		for direction: Vector2i in _state.aim_directions(_skill):
@@ -281,6 +293,7 @@ func _refresh_board(preview: CombatState) -> void:
 		var after: CombatEntity = preview.entities[i]
 		if after.hp < before.hp:
 			_board.predicted_losses[i] = before.hp - after.hp
+		# Partagé avec l'aperçu : la prévision de fin de tour y ajoute les charges de l'aura.
 		_board.predicted_statuses[i] = after.statuses
 		if after.is_alive() and after.cell != before.cell:
 			_board.predicted_cells[i] = after.cell
@@ -315,7 +328,7 @@ func _refresh_info() -> void:
 		var effects: PackedStringArray = [_skill.description]
 		for affinity: AffinityData in _state.player().affinities:
 			effects.append(affinity.description)
-		_info.text = "%s (%s)\n%s\n%s" % [_skill.display_name, _cost_text(_skill), "\n".join(effects),
+		_info.text = "%s (%s) · %s\n%s\n%s" % [_skill.display_name, _cost_text(_skill), ", ".join(_skill.family_names()), "\n".join(effects),
 			"Touche une cible." if _pending_cell == NO_CELL else "Touche encore pour confirmer."]
 	elif _inspected > CombatState.PLAYER:
 		var enemy: CombatEntity = _state.entities[_inspected]

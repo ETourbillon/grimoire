@@ -4,10 +4,10 @@
 
 [resource]
 script = ExtResource("script")
-display_name = "Projection"
-description = "Tranche toute une ligne de 3 cases, à travers les ennemis."
+display_name = "Frappe perçante"
+description = "Traverse tous les ennemis sur une ligne de 3 cases."
 ap_cost = 4
-tags = Array[StringName]([&"projection"])
+tags = Array[StringName]([&"thrust"])
 reach = 3
 piercing = true
-power_ratio = 0.7
+power_ratio = 0.8

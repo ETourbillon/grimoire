@@ -1,28 +1,27 @@
 [gd_resource type="Resource" script_class="TreeNodeData" format=3]
 
 [ext_resource type="Script" path="res://src/build/data/tree_node_data.gd" id="script"]
-[ext_resource type="Resource" path="res://data/tree/fair_current.tres" id="fair_current"]
-[ext_resource type="Resource" path="res://data/tree/momentum.tres" id="momentum"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Resource" path="res://data/tree/clear_song.tres" id="clear_song"]
 [ext_resource type="Texture2D" path="res://assets/tree/good_star.svg" id="icon"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
-stat = &"chance"
+stat = &"beatitude"
 value = 2.0
 
 [sub_resource type="Resource" id="mod_1"]
 script = ExtResource("modifier_script")
-stat = &"damage_taken"
-value = -1.0
+stat = &"max_hp"
+value = 6.0
 
 [resource]
 script = ExtResource("script")
-display_name = "Bonne étoile"
-description = "+2 chance\n-1 dégât par coup reçu"
+display_name = "État de grâce"
+description = "+2 béatitude\n+6 PV max"
 icon = ExtResource("icon")
 kind = 1
-angle = 25.0
+angle = 45.0
 ring = 3
-reached_from = Array[ExtResource("script")]([ExtResource("fair_current"), ExtResource("momentum")])
+links = Array[ExtResource("script")]([ExtResource("clear_song")])
 modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1")])

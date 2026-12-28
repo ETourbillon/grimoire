@@ -143,9 +143,10 @@ func hit_damage(attacker: CombatEntity, skill: SkillData, target: CombatEntity) 
 	return roundi(amount)
 
 
-## Première moitié de la phase ennemie : les états blessent, puis les actions annoncées se résolvent.
+## Première moitié de la phase ennemie : les auras agissent, les états blessent, puis les actions annoncées se résolvent.
 func resolve_intents() -> Array[CombatEvent]:
 	var events: Array[CombatEvent] = []
+	_resolve_auras(events)
 	_resolve_statuses(events)
 	for i: int in entities.size():
 		var entity: CombatEntity = entities[i]
@@ -198,10 +199,12 @@ func _resolve_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[
 	for target: int in targets:
 		impacts.append(entities[target].cell)
 		var hits: int = 0
+		var dealt: int = 0
 		for _hit: int in attacker.skill_stat(skill, StatModifier.HITS):
 			if entities[target].is_alive():
-				_damage(target, index, hit_damage(attacker, skill, entities[target]), CombatEvent.Cause.HIT, events)
+				dealt += _damage(target, index, hit_damage(attacker, skill, entities[target]), CombatEvent.Cause.HIT, events)
 				hits += 1
+		_apply_inflicted(target, index, skill, dealt, events)
 		_apply_affinity_statuses(target, index, hits, events)
 	for affinity: AffinityData in attacker.affinities:
 		if affinity.blast_radius > 0:
@@ -217,12 +220,47 @@ func _apply_affinity_statuses(target: int, source: int, hits: int, events: Array
 	for affinity: AffinityData in entities[source].affinities:
 		if affinity.status == null or not entities[target].is_alive():
 			continue
-		var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.STATUS, target)
-		event.source = source
-		event.status = affinity.status
-		event.amount = hits * affinity.power(entities[source].modifiers)
-		entities[target].statuses[affinity.status] = entities[target].statuses.get(affinity.status, 0) + event.amount
-		events.append(event)
+		_add_status(target, source, affinity.status, hits * affinity.power(entities[source].modifiers), events)
+
+
+## États posés par l'arbre ou l'arme, en proportion des dégâts infligés.
+func _apply_inflicted(target: int, source: int, skill: SkillData, dealt: int, events: Array[CombatEvent]) -> void:
+	for modifier: StatModifier in entities[source].active_modifiers():
+		if modifier.stat == StatModifier.INFLICT and modifier.applies_to(entities[source].attack_tags(skill)):
+			_add_status(target, source, modifier.status, roundi(dealt * modifier.value / 100.0), events)
+
+
+func _add_status(target: int, source: int, status: StatusData, charges: int, events: Array[CombatEvent]) -> void:
+	if charges <= 0 or not entities[target].is_alive():
+		return
+	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.STATUS, target)
+	event.source = source
+	event.status = status
+	event.amount = charges
+	entities[target].statuses[status] = entities[target].statuses.get(status, 0) + charges
+	events.append(event)
+
+
+## Compte les tours passés près d'un porteur d'aura, et touche ceux qui s'y attardent.
+func _resolve_auras(events: Array[CombatEvent]) -> void:
+	for source: int in entities.size():
+		for affinity: AffinityData in entities[source].affinities:
+			if affinity.aura_radius == 0 or not entities[source].is_alive():
+				continue
+			for i: int in entities.size():
+				if not entities[i].is_alive() or entities[i].is_player == entities[source].is_player:
+					continue
+				if grid.distance(entities[source].cell, entities[i].cell) > affinity.aura_radius:
+					entities[i].exposure = 0
+					continue
+				entities[i].exposure += 1
+				var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.EXPOSURE, i)
+				event.source = source
+				event.status = affinity.status
+				event.amount = entities[i].exposure
+				events.append(event)
+				if entities[i].exposure >= affinity.aura_delay:
+					_add_status(i, source, affinity.status, affinity.power(entities[source].modifiers), events)
 
 
 ## Touche tout le monde autour de l'impact, lanceur compris.
@@ -244,8 +282,9 @@ func _resolve_statuses(events: Array[CombatEvent]) -> void:
 				_damage(i, -1, amount, CombatEvent.Cause.STATUS, events, status)
 
 
+## Renvoie les PV réellement perdus.
 func _damage(target: int, source: int, amount: int, cause: CombatEvent.Cause, events: Array[CombatEvent],
-		status: StatusData = null) -> void:
+		status: StatusData = null) -> int:
 	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.DAMAGE, target)
 	event.source = source
 	event.cause = cause
@@ -255,6 +294,7 @@ func _damage(target: int, source: int, amount: int, cause: CombatEvent.Cause, ev
 	events.append(event)
 	if not entities[target].is_alive():
 		events.append(CombatEvent.new(CombatEvent.Kind.DEATH, target))
+	return event.amount
 
 
 func _push(target: int, source: int, skill: SkillData, direction: Vector2i, events: Array[CombatEvent]) -> void:

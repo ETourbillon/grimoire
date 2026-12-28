@@ -31,16 +31,20 @@ func take(node: TreeNodeData) -> bool:
 func route_to(node: TreeNodeData) -> Array[TreeNodeData]:
 	if node in nodes:
 		return []
-	var routes: Array[Array] = [[node]]
-	var seen: Array[TreeNodeData] = [node]
-	while not routes.is_empty():
-		var route: Array = routes.pop_front()
-		if _is_reached(route[0]):
-			return Array(route, TYPE_OBJECT, &"Resource", TreeNodeData)
-		for from: TreeNodeData in route[0].reached_from:
-			if from not in seen:
-				seen.append(from)
-				routes.append([from] + route)
+	var next: Dictionary[TreeNodeData, TreeNodeData] = {node: null}
+	var queue: Array[TreeNodeData] = [node]
+	while not queue.is_empty():
+		var current: TreeNodeData = queue.pop_front()
+		if _is_reached(current):
+			var route: Array[TreeNodeData] = []
+			while current != null:
+				route.append(current)
+				current = next[current]
+			return route
+		for neighbor: TreeNodeData in catalog.neighbors(current):
+			if not next.has(neighbor):
+				next[neighbor] = current
+				queue.append(neighbor)
 	return []
 
 
@@ -53,13 +57,17 @@ func take_route(node: TreeNodeData) -> bool:
 	return true
 
 
-## Rend un nœud, avec ceux qu'on ne peut plus atteindre sans lui.
+## Rend un nœud, avec ceux qui ne sont plus reliés au centre sans lui.
 func give_back(node: TreeNodeData) -> void:
 	nodes.erase(node)
-	var stranded: Array[TreeNodeData] = nodes.filter(func(other: TreeNodeData) -> bool: return not _is_reached(other))
-	for other: TreeNodeData in stranded:
-		if other in nodes:
-			give_back(other)
+	var linked: Array[TreeNodeData] = nodes.filter(func(other: TreeNodeData) -> bool: return other.is_root)
+	var queue: Array[TreeNodeData] = linked.duplicate()
+	while not queue.is_empty():
+		for neighbor: TreeNodeData in catalog.neighbors(queue.pop_front()):
+			if neighbor in nodes and neighbor not in linked:
+				linked.append(neighbor)
+				queue.append(neighbor)
+	nodes = nodes.filter(func(other: TreeNodeData) -> bool: return other in linked)
 
 
 ## Modificateurs de l'arme et de l'arbre, au même format.
@@ -70,21 +78,23 @@ func modifiers() -> Array[StatModifier]:
 	return result
 
 
+func skills() -> Array[SkillData]:
+	return weapon.skills + catalog.common_skills
+
+
 func affinities() -> Array[AffinityData]:
 	return AffinityData.awakened(catalog.affinities, modifiers())
 
 
 func _is_reached(node: TreeNodeData) -> bool:
-	return node.reached_from.is_empty() or node.reached_from.any(func(from: TreeNodeData) -> bool: return from in nodes)
+	return node.is_root or catalog.neighbors(node).any(func(other: TreeNodeData) -> bool: return other in nodes)
 
 
-## Faux si aucun effet du nœud ne sert avec l'arme en main.
+## Faux si aucun effet du nœud ne sert avec les compétences de l'arme en main.
 func is_useful(node: TreeNodeData) -> bool:
-	var foreign: Array[StringName] = []
-	for other: WeaponData in catalog.weapons:
-		foreign.append_array(other.tags.filter(func(tag: StringName) -> bool: return tag not in weapon.tags))
 	return node.modifiers.any(func(modifier: StatModifier) -> bool:
-		return not modifier.required_tags.any(func(tag: StringName) -> bool: return tag in foreign))
+		return modifier.required_tags.is_empty() or skills().any(func(skill: SkillData) -> bool:
+			return modifier.applies_to(weapon.tags + skill.tags)))
 
 
 func copy() -> CharacterBuild:

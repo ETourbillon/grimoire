@@ -7,9 +7,12 @@ var is_player: bool
 var weapon: WeaponData
 ## Modificateurs permanents : créature, arme et arbre.
 var modifiers: Array[StatModifier] = []
+var skills: Array[SkillData] = []
 var affinities: Array[AffinityData] = []
 ## Charges de chaque état en cours.
 var statuses: Dictionary[StatusData, int] = {}
+## Tours de suite finis dans une aura adverse.
+var exposure: int = 0
 ## Distingue les entités du même type. 0 si elle est seule de son espèce.
 var number: int = 0
 var hp: int
@@ -20,13 +23,14 @@ var intent: SkillData = null
 var intent_direction: Vector2i = Vector2i.ZERO
 
 
-## Sans build, l'entité se bat avec l'arme de ses données.
+## Sans build, l'entité se bat avec l'arme et les compétences de ses données.
 func _init(entity_data: EntityData, start_cell: Vector2i, player_side: bool, build: CharacterBuild = null) -> void:
 	data = entity_data
 	cell = start_cell
 	is_player = player_side
 	weapon = build.weapon if build != null else data.weapon
 	modifiers = data.modifiers + (build.modifiers() if build != null else weapon.modifiers)
+	skills = build.skills() if build != null else data.skills
 	if build != null:
 		affinities = build.affinities()
 	hp = max_hp()
@@ -96,6 +100,8 @@ func copy() -> CombatEntity:
 	other.weapon = weapon
 	other.modifiers = modifiers
 	other.affinities = affinities
+	other.skills = skills
+	other.exposure = exposure
 	other.statuses = statuses.duplicate()
 	other.number = number
 	other.hp = hp

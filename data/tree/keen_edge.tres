@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://src/build/data/tree_node_data.gd" id="script"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Resource" path="res://data/tree/high_guard.tres" id="high_guard"]
 [ext_resource type="Texture2D" path="res://assets/tree/keen_edge.svg" id="icon"]
 
 [sub_resource type="Resource" id="mod_0"]
@@ -13,8 +14,9 @@ required_tags = Array[StringName]([&"sword"])
 [resource]
 script = ExtResource("script")
 display_name = "Fil aiguisé"
-description = "+2 dégâts à l'épée"
+description = "+2 dégâts par coup à l'épée"
 icon = ExtResource("icon")
-angle = -135.0
-ring = 1
+angle = -165.0
+ring = 2
+links = Array[ExtResource("script")]([ExtResource("high_guard")])
 modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0")])

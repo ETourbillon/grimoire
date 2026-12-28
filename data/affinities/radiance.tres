@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="AffinityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/affinity_data.gd" id="script"]
+[ext_resource type="Resource" path="res://data/affinities/fire.tres" id="fire"]
+[ext_resource type="Resource" path="res://data/statuses/burning.tres" id="status"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Radiance"
+hint = "« … ne prie que lui, et ceux qui demeurent à ton côté… »"
+description = "Chaque coup brûle plus fort. Un ennemi qui finit 2 tours de suite à 2 cases de toi ou moins s'embrase."
+color = Color(1, 0.85, 0.35, 1)
+needs = Dictionary[StringName, int]({&"faith": 6})
+power_per_point = 0.5
+replaces = Array[ExtResource("script")]([ExtResource("fire")])
+status = ExtResource("status")
+aura_radius = 2
+aura_delay = 2

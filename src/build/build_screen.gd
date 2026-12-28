@@ -32,6 +32,9 @@ var _weapon_buttons: Array[Button] = []
 
 func _ready() -> void:
 	_tree.node_tapped.connect(_on_node_tapped)
+	_tree.void_tapped.connect(func() -> void:
+		_tree.selected = null
+		_refresh())
 	_toggle.pressed.connect(func() -> void: _toggle_node(_tree.selected))
 	_reset.pressed.connect(func() -> void:
 		_build.nodes.clear()
@@ -100,10 +103,11 @@ func _refresh() -> void:
 	var left: int = _build.points_left()
 	_points.text = "%d point%s à dépenser" % [left, "s" if left > 1 else ""]
 	_reset.disabled = _build.nodes.is_empty()
-	_weapon_text.text = "%d dégâts. %s" % [_build.weapon.power, _build.weapon.description]
+	_weapon_text.text = "%d dégâts. %s\n%s" % [_build.weapon.power, _build.weapon.description,
+		", ".join(_build.skills().map(func(skill: SkillData) -> String: return skill.display_name))]
 	var hero: CombatEntity = CombatEntity.new(_hero, Vector2i.ZERO, true, _build)
-	_stats.text = "PV %d    PA %d    PM %d\nIntelligence %d    Chance %d" % [hero.hp, hero.ap, hero.mp,
-		hero.stat(StatModifier.INTELLIGENCE, 0), hero.stat(StatModifier.CHANCE, 0)]
+	_stats.text = "PV %d    PA %d    PM %d\nFoi %d    Béatitude %d" % [hero.hp, hero.ap, hero.mp,
+		hero.stat(StatModifier.FAITH, 0), hero.stat(StatModifier.BEATITUDE, 0)]
 	var pages: PackedStringArray = []
 	for affinity: AffinityData in _build.catalog.affinities:
 		pages.append(_page(affinity, hero))
@@ -118,7 +122,7 @@ func _refresh_detail() -> void:
 		_node_name.text = "Ton arbre"
 		_node_kind.text = ""
 		_node_text.text = "Pars du centre. Plus tu t'en éloignes, plus tu te spécialises."
-		_node_note.text = "Touche un nœud pour le lire."
+		_node_note.text = "Touche un nœud pour le lire. Pince ou fais glisser pour explorer."
 		return
 	var route: Array[TreeNodeData] = _build.route_to(node)
 	var affordable: bool = route.size() <= _build.points_left()
@@ -143,6 +147,6 @@ func _page(affinity: AffinityData, hero: CombatEntity) -> String:
 	for other: AffinityData in hero.affinities:
 		if affinity in other.replaces:
 			return "[color=%s]%s, fondu dans : %s.[/color]" % [COLOR_MUTED, affinity.display_name, other.display_name]
-	if affinity.needs.keys().all(func(stat: StringName) -> bool: return hero.stat(stat, 0) > 0):
+	if affinity.needs.keys().all(func(stat: StringName) -> bool: return hero.stat(stat, 0) * 2 >= affinity.needs[stat]):
 		return "[i]%s[/i]" % affinity.hint
 	return "[color=%s]Une page illisible.[/color]" % COLOR_MUTED

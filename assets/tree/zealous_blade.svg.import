@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b7nu06ko1jtr4"
-path="res://.godot/imported/lucky_hand.svg-29f0f6e44167eeb3b12bca0361a76755.ctex"
+uid="uid://c7ldde8hls3m1"
+path="res://.godot/imported/zealous_blade.svg-105376d81564e435c7144075be865b62.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tree/lucky_hand.svg"
-dest_files=["res://.godot/imported/lucky_hand.svg-29f0f6e44167eeb3b12bca0361a76755.ctex"]
+source_file="res://assets/tree/zealous_blade.svg"
+dest_files=["res://.godot/imported/zealous_blade.svg-105376d81564e435c7144075be865b62.ctex"]
 
 [params]
 
