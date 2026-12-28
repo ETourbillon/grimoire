@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AffinityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/affinity_data.gd" id="script"]
+[ext_resource type="Resource" path="res://data/statuses/burning.tres" id="status"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Feu"
+hint = "« … l'esprit qui s'échauffe finit par… tout ce qu'il touche. »"
+description = "Chaque coup laisse une brûlure."
+color = Color(1, 0.58, 0.25, 1)
+needs = Dictionary[StringName, int]({&"intelligence": 2})
+power_per_point = 0.5
+status = ExtResource("status")

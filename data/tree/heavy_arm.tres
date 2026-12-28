@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="TreeNodeData" format=3]
+
+[ext_resource type="Script" path="res://src/build/data/tree_node_data.gd" id="script"]
+[ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+
+[sub_resource type="Resource" id="mod_0"]
+script = ExtResource("modifier_script")
+stat = &"damage_dealt"
+value = 3.0
+required_tags = Array[StringName]([&"club"])
+
+[resource]
+script = ExtResource("script")
+display_name = "Bras lourd"
+description = "+3 dégâts au gourdin"
+place = Vector2i(3, 0)
+modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0")])

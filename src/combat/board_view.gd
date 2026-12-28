@@ -19,6 +19,7 @@ const COLOR_MOVE: Color = Color(0.36, 0.58, 0.85, 0.4)
 const COLOR_AIM: Color = Color(0.79, 0.64, 0.36, 0.45)
 const COLOR_SELECTED: Color = Color(1, 0.93, 0.7, 0.75)
 const COLOR_DANGER: Color = Color(0.9, 0.2, 0.22, 0.38)
+const COLOR_BLAST: Color = Color(1, 0.45, 0.25, 0.8)
 const COLOR_HP: Color = Color("7fc46b")
 const COLOR_LOSS: Color = Color("ff6b5e")
 
@@ -34,9 +35,13 @@ var predicted_losses: Dictionary[int, int] = {}
 ## Case où l'entité se trouvera si l'action en préparation est confirmée.
 var predicted_cells: Dictionary[int, Vector2i] = {}
 
+## États de chaque entité si l'action en préparation est confirmée.
+var predicted_statuses: Dictionary[int, Dictionary] = {}
+
 var _positions: Array[Vector2] = []
 var _shown_hp: Array[int] = []
 var _flash: Array[Vector2i] = []
+var _flash_color: Color = COLOR_SELECTED
 var _font: Font = ThemeDB.fallback_font
 
 
@@ -61,6 +66,7 @@ func clear_overlays() -> void:
 	danger = []
 	predicted_losses = {}
 	predicted_cells = {}
+	predicted_statuses = {}
 	queue_redraw()
 
 
@@ -74,15 +80,19 @@ func play(events: Array[CombatEvent]) -> void:
 					var tween: Tween = create_tween()
 					tween.tween_method(_place.bind(event.entity), _positions[event.entity], state.grid.cell_to_local(cell), STEP_TIME)
 					await tween.finished
-			CombatEvent.Kind.SKILL:
+			CombatEvent.Kind.SKILL, CombatEvent.Kind.BLAST:
 				_flash = event.cells
+				_flash_color = COLOR_SELECTED if event.kind == CombatEvent.Kind.SKILL else COLOR_BLAST
 				queue_redraw()
 				await get_tree().create_timer(IMPACT_TIME).timeout
 				_flash = []
 			CombatEvent.Kind.DAMAGE:
 				_shown_hp[event.entity] -= event.amount
-				_spawn_number(event)
+				_spawn_text(event.entity, "-%d" % event.amount, event.status.color if event.status != null else COLOR_LOSS)
 				queue_redraw()
+				await get_tree().create_timer(IMPACT_TIME).timeout
+			CombatEvent.Kind.STATUS:
+				_spawn_text(event.entity, "%s %d" % [event.status.display_name, event.amount], event.status.color)
 				await get_tree().create_timer(IMPACT_TIME).timeout
 			CombatEvent.Kind.DEATH:
 				queue_redraw()
@@ -130,8 +140,10 @@ func _draw_ground(cell: Vector2i) -> void:
 		draw_colored_polygon(outline, COLOR_DANGER)
 	if cell in options:
 		draw_colored_polygon(outline, options_color)
-	if cell in selected or cell in _flash:
+	if cell in selected:
 		draw_colored_polygon(outline, COLOR_SELECTED)
+	if cell in _flash:
+		draw_colored_polygon(outline, _flash_color)
 	outline.append(outline[0])
 	draw_polyline(outline, COLOR_EDGE, 2.0, true)
 
@@ -153,7 +165,7 @@ func _draw_token(index: int) -> void:
 
 
 func _draw_body(at: Vector2, entity: CombatEntity, alpha: float) -> void:
-	var texture: Texture2D = entity.data.sprite
+	var texture: Texture2D = entity.sprite()
 	var size: Vector2 = texture.get_size() * entity.data.sprite_height / texture.get_height()
 	draw_set_transform(at, 0.0, Vector2(1.0, 0.4))
 	draw_circle(Vector2.ZERO, size.x * 0.42, Color(0, 0, 0, 0.45 * alpha))
@@ -173,10 +185,17 @@ func _draw_hp(index: int) -> void:
 	var loss: int = mini(predicted_losses.get(index, 0), hp)
 	# Sous le pion, pour ne pas masquer celui de derrière.
 	var bar: Rect2 = Rect2(_positions[index] + Vector2(-30, 6), Vector2(60, 15))
-	var hp_width: float = bar.size.x / entity.data.max_hp
+	var hp_width: float = bar.size.x / entity.max_hp()
 	draw_rect(bar.grow(2), Color(0, 0, 0, 0.85))
 	draw_rect(Rect2(bar.position, Vector2(hp_width * hp, bar.size.y)), COLOR_LOSS.darkened(0.2))
 	draw_rect(Rect2(bar.position, Vector2(hp_width * (hp - loss), bar.size.y)), COLOR_HP.darkened(0.35))
+	# Part des PV que les états prendront à la fin du tour.
+	var statuses: Dictionary = predicted_statuses.get(index, entity.statuses)
+	var remaining: int = hp - loss
+	for status: StatusData in statuses:
+		var pending: int = mini(status.damage_per_charge * statuses[status], remaining)
+		remaining -= pending
+		draw_rect(Rect2(bar.position + Vector2(hp_width * remaining, 0), Vector2(hp_width * pending, bar.size.y)), status.color.darkened(0.15))
 	var label: String = str(hp)
 	if loss > 0:
 		label = "%d → %d" % [hp, hp - loss] if loss < hp else "mort"
@@ -190,6 +209,13 @@ func _draw_marks(index: int) -> void:
 	var back: float = -_facing(entity, at)
 	if entity.number > 0:
 		_draw_text(at + Vector2(39.0 * back, 20), str(entity.number), entity.data.color.lightened(0.4), FONT_SIZE, 6)
+	var statuses: Dictionary = predicted_statuses.get(index, entity.statuses)
+	var row: int = 0
+	for status: StatusData in statuses:
+		var spot: Vector2 = at + Vector2(-32.0 * back, -24 - 28 * row)
+		draw_circle(spot, 13, status.color.darkened(0.45), true, -1.0, true)
+		_draw_text(spot + Vector2(0, 7), str(statuses[status]), Color.WHITE, FONT_SIZE - 1, 0)
+		row += 1
 	if entity.intent != null:
 		var badge: Vector2 = at + Vector2(32.0 * back, -24)
 		draw_circle(badge, 13, COLOR_LOSS.darkened(0.35), true, -1.0, true)
@@ -208,14 +234,14 @@ func _place(at: Vector2, index: int) -> void:
 	queue_redraw()
 
 
-func _spawn_number(event: CombatEvent) -> void:
+func _spawn_text(index: int, text: String, color: Color) -> void:
 	var label: Label = Label.new()
-	label.text = "-%d" % event.amount
+	label.text = text
 	label.add_theme_font_size_override("font_size", 34)
-	label.add_theme_color_override("font_color", COLOR_LOSS)
+	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 8)
-	label.position = _positions[event.entity] + Vector2(20, -80)
+	label.position = _positions[index] + Vector2(20, -80)
 	add_child(label)
 	var tween: Tween = create_tween()
 	tween.tween_property(label, "position:y", label.position.y - 40, 0.7)
@@ -226,6 +252,6 @@ func _spawn_number(event: CombatEvent) -> void:
 func _center() -> void:
 	if state == null:
 		return
-	var grid: TacticalGrid = state.grid
+	var grid: HexGrid = state.grid
 	var board_center: Vector2 = (grid.cell_to_local(Vector2i.ZERO) + grid.cell_to_local(grid.size - Vector2i.ONE)) / 2.0
 	position = get_viewport_rect().size / 2.0 - board_center

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AffinityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/affinity_data.gd" id="script"]
+[ext_resource type="Resource" path="res://data/affinities/fire.tres" id="fire"]
+[ext_resource type="Resource" path="res://data/affinities/water.tres" id="water"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Explosion"
+hint = "« Ne laisse jamais l'un rencontrer l'autre, ou… éloigne-toi. »"
+description = "Chaque cible touchée explose, et blesse tout ce qui l'entoure, toi compris."
+color = Color(0.95, 0.4, 0.75, 1)
+needs = Dictionary[StringName, int]({&"intelligence": 2, &"chance": 2})
+power_per_point = 1.5
+replaces = Array[ExtResource("script")]([ExtResource("fire"), ExtResource("water")])
+blast_radius = 1

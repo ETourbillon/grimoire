@@ -9,11 +9,11 @@ ARPG roguelike tactique solo : tour par tour sur grille isométrique, builds à 
 
 ## Étape en cours
 
-Prototype, étape 1 « Le combat » : une grille, des PA et PM, une arme, trois compétences, trois types d'ennemis. On ne passe à la suivante que si celle-ci est fun. Assets basiques uniquement d'ici là.
+Prototype, étape 2 « Le build » : trois compétences, deux armes, deux affinités (feu et eau) et leur mélange, une dizaine de nœuds d'arbre. L'étape 1 « Le combat » est validée. On ne passe à la suivante que si celle-ci est fun. Assets basiques uniquement d'ici là.
 
 ## Règles d'architecture
 
-- **Grille :** toute la logique passe par `TacticalGrid` (`src/grid/`). `SquareGrid` et `HexGrid` sont interchangeables et jouables côte à côte, le temps de choisir : aucun calcul propre à une forme de case ailleurs que dans sa classe.
+- **Grille :** cases hexagonales, choisies après essai face aux carrées. Toute la géométrie passe par `HexGrid` (`src/grid/`) : aucun calcul de case ailleurs.
 - **Modificateurs :** un seul pipeline, un seul format pour l'arbre, les objets, les pouvoirs et l'environnement.
 - **Contenu en données :** compétences, armes, ennemis et réactions chimiques vivent dans des fichiers de données, pas dans le code.
 - **Règles séparées de l'affichage :** les règles de jeu tournent sans scène, pour être testées et simulées.
@@ -27,12 +27,21 @@ Prototype, étape 1 « Le combat » : une grille, des PA et PM, une arme, trois 
 - Phase ennemie : toutes les attaques annoncées se résolvent, puis chaque ennemi se place et annonce la suivante. Un poursuivant (`pursues`) court au moment de frapper.
 - Toute action produit des `CombatEvent` : l'animation et le journal (`CombatLog`) n'ont pas d'autre source. Une nouvelle mécanique doit donc émettre les siens.
 - Visuels : un SVG par entité dans `assets/entities/`, tourné vers la droite, les pieds au bas de l'image. Provisoires : pour en remplacer un, écraser le fichier ou changer `sprite` dans l'entité.
-- Contenu : `data/` (compétences, armes, entités, rencontres), en `.tres` modifiables dans l'inspecteur. Après un réglage, relancer la simulation : le prudent doit gagner en perdant des PV, le fonceur doit parfois mourir, et aucune compétence ne doit disparaître.
+- Contenu : `data/` (compétences, armes, entités, rencontres, arbre, affinités, états), en `.tres` modifiables dans l'inspecteur. Après un réglage, relancer la simulation : le prudent doit gagner en perdant des PV, le fonceur doit parfois mourir, aucune compétence ne doit disparaître, et chaque build doit garder son rythme (l'explosion rapide et risquée, l'eau lente et sûre).
+
+## Build
+
+- `CharacterBuild` (`src/build/`) assemble une arme et des nœuds pris dans `data/build_catalog.tres`. Il ne fait qu'émettre des `StatModifier`, que `CombatEntity` ajoute à ceux de la créature.
+- Tout chiffre d'une entité ou d'une compétence se lit par `stat()` ou `skill_stat()`, jamais directement dans les données : l'arbre, l'arme et les états peuvent le modifier.
+- Une affinité (`data/affinities/`) s'éveille quand ses statistiques atteignent un seuil, et transforme toutes les attaques. L'arbre ne l'annonce pas : seul le grimoire donne des indices. Un mélange remplace les éléments purs.
+- Un état (`data/statuses/`) se compte en charges et émet lui aussi des modificateurs.
+- Changer de build rejoue le même combat, pour comparer.
 
 ## Conventions
 
 - Godot 4.8, GDScript typé partout. Changer de version : `GODOT_VERSION` dans `.github/workflows/web.yml` et l'éditeur local, ensemble.
 - Identifiants en anglais, commentaires et textes affichés en français.
+- Dans les ressources de `data/`, `Array[String]` et jamais `PackedStringArray` : Godot 4.8 en perd le contenu à l'export web.
 - Versionner les fichiers `.uid` et `.import`, jamais `.godot/`.
 
 ## Commandes
@@ -40,7 +49,7 @@ Prototype, étape 1 « Le combat » : une grille, des PA et PM, une arme, trois 
 ```bash
 godot --headless --path . --import                                   # après un clone ou un nouveau class_name
 godot --headless --path . --script res://tests/run_tests.gd          # tests
-godot --headless --path . --script res://tools/simulate.gd -- 30 1   # 30 combats simulés à partir de la graine 1, ajouter `hex` pour les hexagones
+godot --headless --path . --script res://tools/simulate.gd -- 6 1 feu   # 6 combats simulés par build dont le nom contient « feu », à partir de la graine 1 (sans nom : tous, plusieurs minutes)
 GODOT=godot tools/build_web.sh                                       # export web dans build/web
 ```
 

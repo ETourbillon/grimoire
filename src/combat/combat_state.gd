@@ -6,7 +6,7 @@ enum Outcome { ONGOING, VICTORY, DEFEAT }
 
 const PLAYER: int = 0
 
-var grid: TacticalGrid
+var grid: HexGrid
 var obstacles: Array[Vector2i] = []
 ## Le joueur est toujours en premier. Les morts restent dans la liste.
 var entities: Array[CombatEntity] = []
@@ -94,7 +94,9 @@ func move(index: int, destination: Vector2i) -> Array[CombatEvent]:
 
 
 func can_pay(index: int, skill: SkillData) -> bool:
-	return entities[index].ap >= skill.ap_cost and entities[index].mp >= skill.mp_cost
+	var entity: CombatEntity = entities[index]
+	return entity.ap >= entity.skill_stat(skill, StatModifier.AP_COST) \
+		and entity.mp >= entity.skill_stat(skill, StatModifier.MP_COST)
 
 
 ## Directions dans lesquelles la compétence peut se viser.
@@ -107,12 +109,13 @@ func aim_directions(skill: SkillData) -> Array[Vector2i]:
 ## Cases touchées si l'entité utilisait la compétence depuis `origin`.
 func affected_cells(index: int, skill: SkillData, direction: Vector2i, origin: Vector2i) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
+	var reach: int = entities[index].skill_stat(skill, StatModifier.REACH)
 	if skill.shape == SkillData.Shape.AROUND:
-		for cell: Vector2i in grid.area(origin, skill.reach):
+		for cell: Vector2i in grid.area(origin, reach):
 			if cell != origin and is_ground(cell):
 				result.append(cell)
 		return result
-	for step: int in range(1, skill.reach + 1):
+	for step: int in range(1, reach + 1):
 		var cell: Vector2i = origin + direction * step
 		if not is_ground(cell):
 			break
@@ -126,29 +129,31 @@ func affected_cells(index: int, skill: SkillData, direction: Vector2i, origin: V
 func use_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[CombatEvent]:
 	if not can_pay(index, skill):
 		return []
-	entities[index].ap -= skill.ap_cost
-	entities[index].mp -= skill.mp_cost
+	entities[index].ap -= entities[index].skill_stat(skill, StatModifier.AP_COST)
+	entities[index].mp -= entities[index].skill_stat(skill, StatModifier.MP_COST)
 	return _resolve_skill(index, skill, direction)
 
 
 ## Dégâts d'un seul coup, avant recul.
 func hit_damage(attacker: CombatEntity, skill: SkillData, target: CombatEntity) -> int:
-	var tags: Array[StringName] = attacker.data.weapon.tags + skill.tags
-	var amount: float = attacker.data.weapon.power * skill.power_ratio
-	amount = StatModifier.resolve(amount, StatModifier.DAMAGE_DEALT, attacker.data.modifiers, tags)
-	amount = StatModifier.resolve(amount, StatModifier.DAMAGE_TAKEN, target.data.modifiers, tags)
+	var tags: Array[StringName] = attacker.attack_tags(skill)
+	var amount: float = attacker.weapon.power * skill.power_ratio
+	amount = StatModifier.resolve(amount, StatModifier.DAMAGE_DEALT, attacker.active_modifiers(), tags)
+	amount = StatModifier.resolve(amount, StatModifier.DAMAGE_TAKEN, target.active_modifiers(), tags)
 	return roundi(amount)
 
 
-## Première moitié de la phase ennemie : les actions annoncées se résolvent.
+## Première moitié de la phase ennemie : les états blessent, puis les actions annoncées se résolvent.
 func resolve_intents() -> Array[CombatEvent]:
 	var events: Array[CombatEvent] = []
+	_resolve_statuses(events)
 	for i: int in entities.size():
 		var entity: CombatEntity = entities[i]
 		var skill: SkillData = entity.intent
 		entity.intent = null
 		if skill != null and entity.is_alive():
 			if skill.pursues:
+				entity.refill()
 				events.append_array(CombatAi.approach(self, i, skill))
 				if not CombatAi.can_hit_player(self, i, skill, entity.intent_direction, entity.cell):
 					continue
@@ -170,6 +175,8 @@ func plan_enemies() -> Array[CombatEvent]:
 
 func start_next_turn() -> void:
 	turn += 1
+	for entity: CombatEntity in entities:
+		entity.decay_statuses()
 	player().refill()
 
 
@@ -187,19 +194,62 @@ func _resolve_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[
 	targets.reverse()
 	cast.skill = skill
 	cast.amount = targets.size()
+	var impacts: Array[Vector2i] = []
 	for target: int in targets:
-		for _hit: int in skill.hits:
+		impacts.append(entities[target].cell)
+		var hits: int = 0
+		for _hit: int in attacker.skill_stat(skill, StatModifier.HITS):
 			if entities[target].is_alive():
-				_damage(target, index, hit_damage(attacker, skill, entities[target]), events)
+				_damage(target, index, hit_damage(attacker, skill, entities[target]), CombatEvent.Cause.HIT, events)
+				hits += 1
+		_apply_affinity_statuses(target, index, hits, events)
+	for affinity: AffinityData in attacker.affinities:
+		if affinity.blast_radius > 0:
+			for impact: Vector2i in impacts:
+				_blast(impact, index, affinity, events)
+	for target: int in targets:
 		if skill.push > 0 and entities[target].is_alive():
 			_push(target, index, skill, direction, events)
 	return events
 
 
-func _damage(target: int, source: int, amount: int, events: Array[CombatEvent], collision: bool = false) -> void:
+func _apply_affinity_statuses(target: int, source: int, hits: int, events: Array[CombatEvent]) -> void:
+	for affinity: AffinityData in entities[source].affinities:
+		if affinity.status == null or not entities[target].is_alive():
+			continue
+		var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.STATUS, target)
+		event.source = source
+		event.status = affinity.status
+		event.amount = hits * affinity.power(entities[source].modifiers)
+		entities[target].statuses[affinity.status] = entities[target].statuses.get(affinity.status, 0) + event.amount
+		events.append(event)
+
+
+## Touche tout le monde autour de l'impact, lanceur compris.
+func _blast(center: Vector2i, source: int, affinity: AffinityData, events: Array[CombatEvent]) -> void:
+	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.BLAST, source)
+	event.cells = grid.area(center, affinity.blast_radius).filter(is_ground)
+	events.append(event)
+	var power: int = affinity.power(entities[source].modifiers)
+	for i: int in entities.size():
+		if entities[i].is_alive() and entities[i].cell in event.cells:
+			_damage(i, source, entities[i].stat(StatModifier.DAMAGE_TAKEN, power), CombatEvent.Cause.BLAST, events)
+
+
+func _resolve_statuses(events: Array[CombatEvent]) -> void:
+	for i: int in entities.size():
+		for status: StatusData in entities[i].statuses:
+			var amount: int = status.damage_per_charge * entities[i].statuses[status]
+			if amount > 0 and entities[i].is_alive():
+				_damage(i, -1, amount, CombatEvent.Cause.STATUS, events, status)
+
+
+func _damage(target: int, source: int, amount: int, cause: CombatEvent.Cause, events: Array[CombatEvent],
+		status: StatusData = null) -> void:
 	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.DAMAGE, target)
 	event.source = source
-	event.collision = collision
+	event.cause = cause
+	event.status = status
 	event.amount = mini(amount, entities[target].hp)
 	entities[target].hp -= event.amount
 	events.append(event)
@@ -211,7 +261,8 @@ func _push(target: int, source: int, skill: SkillData, direction: Vector2i, even
 	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.PUSH, target)
 	event.source = source
 	var blocker: int = -1
-	for _step: int in skill.push:
+	var push: int = entities[source].skill_stat(skill, StatModifier.PUSH)
+	for _step: int in push:
 		var next: Vector2i = entities[target].cell + direction
 		if not is_free(next):
 			blocker = entity_at(next)
@@ -220,8 +271,8 @@ func _push(target: int, source: int, skill: SkillData, direction: Vector2i, even
 		event.cells.append(next)
 	if not event.cells.is_empty():
 		events.append(event)
-	var impact: int = (skill.push - event.cells.size()) * skill.collision_damage
+	var impact: int = (push - event.cells.size()) * entities[source].skill_stat(skill, StatModifier.COLLISION_DAMAGE)
 	if impact > 0:
-		_damage(target, source, impact, events, true)
+		_damage(target, source, impact, CombatEvent.Cause.COLLISION, events)
 		if blocker != -1:
-			_damage(blocker, source, impact, events, true)
+			_damage(blocker, source, impact, CombatEvent.Cause.COLLISION, events)

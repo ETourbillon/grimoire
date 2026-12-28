@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AffinityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/affinity_data.gd" id="script"]
+[ext_resource type="Resource" path="res://data/statuses/soaked.tres" id="status"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Eau"
+hint = "« … la fortune coule, et ceux qu'elle… avancent à peine. »"
+description = "Chaque coup trempe : la cible frappe moins fort et se déplace moins."
+color = Color(0.45, 0.75, 1, 1)
+needs = Dictionary[StringName, int]({&"chance": 2})
+power_per_point = 0.5
+status = ExtResource("status")

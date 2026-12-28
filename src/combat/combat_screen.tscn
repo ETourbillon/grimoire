@@ -3,11 +3,14 @@
 [ext_resource type="Script" path="res://src/combat/combat_screen.gd" id="1"]
 [ext_resource type="Script" path="res://src/combat/board_view.gd" id="2"]
 [ext_resource type="PackedScene" path="res://src/ui/rotate_prompt.tscn" id="4"]
-[ext_resource type="Resource" path="res://data/encounters/first_fight.tres" id="3"]
+[ext_resource type="Resource" path="res://data/encounters/build_trial.tres" id="3"]
+[ext_resource type="Resource" path="res://data/build_catalog.tres" id="5"]
+[ext_resource type="PackedScene" path="res://src/build/build_screen.tscn" id="6"]
 
 [node name="CombatScreen" type="Node2D"]
 script = ExtResource("1")
 encounter = ExtResource("3")
+catalog = ExtResource("5")
 
 [node name="Board" type="Node2D" parent="."]
 script = ExtResource("2")
@@ -33,7 +36,7 @@ theme_override_font_sizes/font_size = 20
 horizontal_alignment = 2
 autowrap_mode = 3
 
-[node name="GridToggle" type="Button" parent="Ui"]
+[node name="ChangeBuild" type="Button" parent="Ui"]
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -130.0
@@ -43,6 +46,7 @@ offset_bottom = 72.0
 grow_horizontal = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 20
+text = "Changer de build"
 
 [node name="Skills" type="GridContainer" parent="Ui"]
 anchor_top = 1.0
@@ -131,6 +135,13 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 24
 text = "Rejouer ce combat"
 
+[node name="Build" type="Button" parent="Ui/Result/Box"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Changer de build"
+
 [node name="New" type="Button" parent="Ui/Result/Box"]
 custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
@@ -153,5 +164,7 @@ theme_override_font_sizes/normal_font_size = 18
 bbcode_enabled = true
 fit_content = true
 scroll_active = false
+
+[node name="BuildScreen" parent="." instance=ExtResource("6")]
 
 [node name="RotatePrompt" parent="." instance=ExtResource("4")]

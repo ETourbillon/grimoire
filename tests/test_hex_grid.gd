@@ -30,14 +30,12 @@ func test_distance_is_the_number_of_steps() -> void:
 			check_eq(grid.distance(from, cell), walked[cell], "%s vers %s" % [from, cell])
 
 
-func test_line_advances_one_cell_at_a_time() -> void:
-	var cells: Array[Vector2i] = grid.line(Vector2i(0, 5), Vector2i(6, 1))
-	check_eq([cells[0], cells[-1]], [Vector2i(0, 5), Vector2i(6, 1)], "extrémités")
-	for i: int in cells.size() - 1:
-		check_eq(grid.distance(cells[i], cells[i + 1]), 1, "pas %d" % i)
-
-
 func test_neighbors_never_share_a_shade() -> void:
 	for cell: Vector2i in grid.cells():
 		for neighbor: Vector2i in grid.neighbors(cell):
 			check_eq(grid.shade(cell) != grid.shade(neighbor), true, "%s et %s" % [cell, neighbor])
+
+
+func test_area_is_clipped_to_the_grid() -> void:
+	check_eq(grid.area(Vector2i(3, 3), 1).size(), 7, "centre")
+	check_eq(grid.area(Vector2i(0, 0), 1).size(), 4, "coin")

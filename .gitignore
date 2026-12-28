@@ -1,5 +1,5 @@
 .godot/
-build/
+/build/
 android/
 *.translation
 export_credentials.cfg
