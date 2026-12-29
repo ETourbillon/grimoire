@@ -295,9 +295,12 @@ func test_monster_power_scales_everything_at_once() -> void:
 	var figures: Array = [50, 100, 200].map(func(power: int) -> Array:
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = 3
-		var state: CombatState = EncounterBuilder.build(ENCOUNTER, rng, null, power)
-		var prowler: CombatEntity = state.entities[1]
-		return [prowler.max_hp(), state.hit_damage(prowler, prowler.skills[0]), prowler.max_mp(), state.intent_repeats(1), state.player().max_hp()])
+		var settings: FightSettings = FightSettings.new()
+		settings.monster_power = power
+		var state: CombatState = EncounterBuilder.build(ENCOUNTER, rng, null, settings)
+		var index: int = state.entities.find_custom(func(entity: CombatEntity) -> bool: return entity.data == PROWLER)
+		var prowler: CombatEntity = state.entities[index]
+		return [prowler.max_hp(), state.hit_damage(prowler, prowler.skills[0]), prowler.max_mp(), state.intent_repeats(index), state.player().max_hp()])
 	check_eq(figures, [[11, 3, 2, 1, HERO.max_hp], [22, 6, 4, 1, HERO.max_hp], [44, 12, 8, 2, HERO.max_hp]])
 
 

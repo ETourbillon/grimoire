@@ -10,6 +10,15 @@ const NO_CELL: Vector2i = Vector2i(-1, -1)
 const STEP_TIME: float = 0.09
 const IMPACT_TIME: float = 0.28
 const FONT_SIZE: int = 20
+const CAMERA_TIME: float = 0.25
+const MAX_ZOOM: float = 1.4
+const WHEEL_RATIO: float = 1.1
+## Bords de l'écran occupés par l'interface : gauche et droite, haut, bas.
+const HUD_SIDES: float = 200.0
+const HUD_TOP: float = 110.0
+const HUD_BOTTOM: float = 200.0
+## Marge autour du board quand on le montre en entier.
+const WHOLE_MARGIN: Vector2 = Vector2(48, 80)
 
 const COLORS_GROUND: Array[Color] = [Color("2f2740"), Color("372e4b"), Color("292238")]
 const COLOR_EDGE: Color = Color("5b4d78")
@@ -29,6 +38,8 @@ const COLOR_HP: Color = Color("7fc46b")
 const COLOR_LOSS: Color = Color("ff6b5e")
 
 var state: CombatState
+## Largeur que l'écran perd à droite, sous un panneau.
+var covered_width: float = 0.0
 ## Cases à colorer : déplacements ou cibles possibles.
 var options: Array[Vector2i] = []
 var options_color: Color = COLOR_MOVE
@@ -56,10 +67,18 @@ var _shown_hidden: Array[bool] = []
 var _flash: Array[Vector2i] = []
 var _flash_color: Color = COLOR_SELECTED
 var _font: Font = ThemeDB.fallback_font
+## Point du board montré au centre de l'écran, et son grossissement.
+var _focus: Vector2 = Vector2.ZERO
+var _zoom: float = 1.0
+var _camera: Tween
+var _gesture: TouchGesture = TouchGesture.new()
 
 
 func _ready() -> void:
-	get_viewport().size_changed.connect(_center)
+	get_viewport().size_changed.connect(func() -> void: _set_view(_focus, _zoom))
+	_gesture.tapped.connect(_on_tapped)
+	_gesture.dragged.connect(func(motion: Vector2) -> void: _set_view(_focus - motion / _zoom, _zoom))
+	_gesture.pinched.connect(_zoom_around)
 
 
 func show_state(new_state: CombatState) -> void:
@@ -70,8 +89,7 @@ func show_state(new_state: CombatState) -> void:
 		_positions.append(state.grid.cell_to_local(entity.cell))
 		_shown_hp.append(entity.hp)
 	_sync()
-	_center()
-	queue_redraw()
+	frame()
 
 
 ## Recale le terrain et les cachettes sur l'état.
@@ -98,6 +116,7 @@ func clear_overlays() -> void:
 
 
 ## Joue les événements l'un après l'autre. L'état contient déjà leur résultat.
+## Ce qui se passe hors de l'écran ne prend pas de temps.
 func play(events: Array[CombatEvent]) -> void:
 	for event: CombatEvent in events:
 		event_shown.emit(event)
@@ -107,9 +126,15 @@ func play(events: Array[CombatEvent]) -> void:
 			CombatEvent.Kind.MOVE, CombatEvent.Kind.PUSH:
 				_shown_hidden[event.entity] = false
 				for cell: Vector2i in event.cells:
+					var target: Vector2 = state.grid.cell_to_local(cell)
+					if not _is_on_screen(_positions[event.entity]) and not _is_on_screen(target):
+						_place(target, event.entity)
+						continue
 					var tween: Tween = create_tween()
-					tween.tween_method(_place.bind(event.entity), _positions[event.entity], state.grid.cell_to_local(cell), STEP_TIME)
+					tween.tween_method(_place.bind(event.entity), _positions[event.entity], target, STEP_TIME)
 					await tween.finished
+				if event.entity == CombatState.PLAYER:
+					follow_entity(event.entity)
 			CombatEvent.Kind.SKILL, CombatEvent.Kind.BLAST, CombatEvent.Kind.SHARDS:
 				if event.kind == CombatEvent.Kind.BLAST:
 					# Une explosion emporte la vapeur qu'elle touche.
@@ -117,49 +142,80 @@ func play(events: Array[CombatEvent]) -> void:
 				_flash = event.cells
 				_flash_color = COLOR_SELECTED if event.kind == CombatEvent.Kind.SKILL else COLOR_BLAST
 				queue_redraw()
-				await get_tree().create_timer(IMPACT_TIME).timeout
+				await _pause(event, IMPACT_TIME)
 				_flash = []
 			CombatEvent.Kind.DAMAGE:
 				_shown_hp[event.entity] -= event.amount
 				_spawn_text(_positions[event.entity], "-%d" % event.amount, event.status.color if event.status != null else COLOR_LOSS)
 				queue_redraw()
-				await get_tree().create_timer(IMPACT_TIME).timeout
+				await _pause(event, IMPACT_TIME)
 			CombatEvent.Kind.STATUS:
 				_spawn_text(_positions[event.entity], "%s %d" % [event.status.display_name, event.amount], event.status.color)
-				await get_tree().create_timer(IMPACT_TIME).timeout
+				await _pause(event, IMPACT_TIME)
 			CombatEvent.Kind.EXPOSURE:
 				if not event.hidden:
 					_spawn_text(_positions[event.entity], "%d" % event.amount, event.status.color)
 			CombatEvent.Kind.IGNITE:
 				_spawn_text(_positions[event.entity], "En feu !", COLOR_FLAME)
-				await get_tree().create_timer(IMPACT_TIME).timeout
+				await _pause(event, IMPACT_TIME)
 			CombatEvent.Kind.REVEAL:
 				_shown_hidden[event.entity] = false
 				queue_redraw()
 			CombatEvent.Kind.TERRAIN_HIT:
 				_spawn_text(state.grid.cell_to_local(event.cells[0]), "-%d" % event.amount, Color.WHITE)
-				await get_tree().create_timer(IMPACT_TIME).timeout
+				await _pause(event, IMPACT_TIME)
 			CombatEvent.Kind.TERRAIN:
 				if event.terrain == null:
 					_shown_terrain.erase(event.cells[0])
 				else:
 					_shown_terrain[event.cells[0]] = event.terrain
 				queue_redraw()
-				await get_tree().create_timer(STEP_TIME).timeout
+				await _pause(event, STEP_TIME)
 			CombatEvent.Kind.STEAM:
 				_shown_steam.append_array(event.cells)
 				queue_redraw()
-				await get_tree().create_timer(IMPACT_TIME).timeout
+				await _pause(event, IMPACT_TIME)
 			CombatEvent.Kind.DEATH:
 				queue_redraw()
 	_sync()
 
 
+func _pause(event: CombatEvent, time: float) -> void:
+	var points: Array = event.cells.map(state.grid.cell_to_local)
+	if event.entity >= 0:
+		points.append(_positions[event.entity])
+	if points.any(_is_on_screen):
+		await get_tree().create_timer(time).timeout
+
+
+func _is_on_screen(point: Vector2) -> bool:
+	return get_viewport_rect().has_point(to_global(point))
+
+
+## Vrai tant que l'entité est debout à l'écran, même cachée.
+func stands(index: int) -> bool:
+	return _shown_hp[index] > 0
+
+
+## Vrai si le joueur ne doit pas savoir qui est là.
+func conceals(index: int) -> bool:
+	return _shown_hidden[index]
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	var touch: InputEventScreenTouch = event as InputEventScreenTouch
-	if state == null or touch == null or not touch.pressed or touch.index != 0:
+	if state == null:
 		return
-	var cell: Vector2i = state.grid.local_to_cell(to_local(touch.position))
+	if event is InputEventScreenTouch and event.pressed and _camera != null:
+		_camera.kill()
+	if _gesture.handle(event):
+		return
+	var wheel: InputEventMouseButton = event as InputEventMouseButton
+	if wheel != null and wheel.pressed and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_zoom_around(wheel.position, WHEEL_RATIO if wheel.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / WHEEL_RATIO)
+
+
+func _on_tapped(point: Vector2) -> void:
+	var cell: Vector2i = state.grid.local_to_cell(to_local(point))
 	cell_tapped.emit(cell if state.grid.contains(cell) else NO_CELL)
 
 
@@ -352,9 +408,52 @@ func _spawn_text(at: Vector2, text: String, color: Color) -> void:
 	tween.tween_callback(label.queue_free)
 
 
-func _center() -> void:
+## Cadre de départ : le board entier s'il tient entre les commandes ou si un panneau le règle, sinon le joueur.
+func frame() -> void:
+	if _camera != null:
+		_camera.kill()
+	var whole: Vector2 = state.grid.bounds().get_center()
+	if covered_width > 0.0:
+		_set_view(whole, _whole_zoom())
+	elif _whole_zoom() == 1.0:
+		_set_view(whole, 1.0)
+	else:
+		_set_view(_positions[CombatState.PLAYER], 1.0)
+
+
+## Ramène l'entité à l'écran si elle est au bord ou sous l'interface.
+func follow_entity(index: int) -> void:
+	var clear: Rect2 = get_viewport_rect().grow_individual(-HUD_SIDES, -HUD_TOP, -HUD_SIDES, -HUD_BOTTOM)
+	if clear.has_point(to_global(_positions[index])):
+		return
+	if _camera != null:
+		_camera.kill()
+	_camera = create_tween()
+	_camera.tween_method(func(point: Vector2) -> void: _set_view(point, _zoom), _focus, _positions[index], CAMERA_TIME)
+
+
+func _view_center() -> Vector2:
+	return (get_viewport_rect().size - Vector2(covered_width, 0)) / 2.0
+
+
+## Grossissement qui montre tout le board, sans dépasser sa taille normale.
+func _whole_zoom() -> float:
+	var room: Vector2 = _view_center() * 2.0 - WHOLE_MARGIN * 2.0
+	var ratio: Vector2 = room / state.grid.bounds().size
+	return minf(1.0, minf(ratio.x, ratio.y))
+
+
+func _zoom_around(point: Vector2, ratio: float) -> void:
+	var fixed: Vector2 = to_local(point)
+	var zoom: float = clampf(_zoom * ratio, _whole_zoom(), MAX_ZOOM)
+	_set_view(fixed - (point - _view_center()) / zoom, zoom)
+
+
+func _set_view(focus: Vector2, zoom: float) -> void:
 	if state == null:
 		return
-	var grid: HexGrid = state.grid
-	var board_center: Vector2 = (grid.cell_to_local(Vector2i.ZERO) + grid.cell_to_local(grid.size - Vector2i.ONE)) / 2.0
-	position = get_viewport_rect().size / 2.0 - board_center
+	var limits: Rect2 = state.grid.bounds()
+	_focus = focus.clamp(limits.position, limits.end)
+	_zoom = zoom
+	scale = Vector2.ONE * zoom
+	position = _view_center() - _focus * zoom
