@@ -4,7 +4,9 @@
 
 [resource]
 script = ExtResource("script")
-display_name = "Frappe"
-description = "Attaque de base, sur une case voisine."
+display_name = "Coup sourd"
+description = "Repousse de 1 case. Un choc contre un obstacle ou une entité blesse les deux."
 ap_cost = 2
-tags = Array[StringName]([&"melee"])
+tags = Array[StringName]([&"melee", &"impact"])
+push = 1
+collision_damage = 3

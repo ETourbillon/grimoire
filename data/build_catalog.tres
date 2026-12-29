@@ -2,30 +2,54 @@
 
 [ext_resource type="Script" path="res://src/build/data/build_catalog.gd" id="script"]
 [ext_resource type="Script" path="res://src/combat/data/weapon_data.gd" id="weapon_script"]
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="skill_script"]
 [ext_resource type="Script" path="res://src/build/data/tree_node_data.gd" id="node_script"]
 [ext_resource type="Script" path="res://src/combat/data/affinity_data.gd" id="affinity_script"]
 [ext_resource type="Resource" path="res://data/weapons/sword.tres" id="sword"]
 [ext_resource type="Resource" path="res://data/weapons/club.tres" id="club"]
-[ext_resource type="Resource" path="res://data/tree/keen_edge.tres" id="keen_edge"]
-[ext_resource type="Resource" path="res://data/tree/cadence.tres" id="cadence"]
-[ext_resource type="Resource" path="res://data/tree/long_reach.tres" id="long_reach"]
+[ext_resource type="Resource" path="res://data/skills/flurry.tres" id="flurry"]
+[ext_resource type="Resource" path="res://data/tree/high_guard.tres" id="high_guard"]
+[ext_resource type="Resource" path="res://data/tree/sure_hand.tres" id="sure_hand"]
+[ext_resource type="Resource" path="res://data/tree/morning_prayer.tres" id="morning_prayer"]
 [ext_resource type="Resource" path="res://data/tree/ash_letters.tres" id="ash_letters"]
+[ext_resource type="Resource" path="res://data/tree/serene_smile.tres" id="serene_smile"]
+[ext_resource type="Resource" path="res://data/tree/light_step.tres" id="light_step"]
+[ext_resource type="Resource" path="res://data/tree/broad_back.tres" id="broad_back"]
+[ext_resource type="Resource" path="res://data/tree/grip.tres" id="grip"]
+[ext_resource type="Resource" path="res://data/tree/keen_edge.tres" id="keen_edge"]
+[ext_resource type="Resource" path="res://data/tree/long_thrust.tres" id="long_thrust"]
+[ext_resource type="Resource" path="res://data/tree/supple_wrist.tres" id="supple_wrist"]
 [ext_resource type="Resource" path="res://data/tree/fevered_reading.tres" id="fevered_reading"]
-[ext_resource type="Resource" path="res://data/tree/burning_mind.tres" id="burning_mind"]
-[ext_resource type="Resource" path="res://data/tree/lucky_hand.tres" id="lucky_hand"]
+[ext_resource type="Resource" path="res://data/tree/vow.tres" id="vow"]
+[ext_resource type="Resource" path="res://data/tree/incense.tres" id="incense"]
 [ext_resource type="Resource" path="res://data/tree/fair_current.tres" id="fair_current"]
-[ext_resource type="Resource" path="res://data/tree/good_star.tres" id="good_star"]
+[ext_resource type="Resource" path="res://data/tree/clear_song.tres" id="clear_song"]
+[ext_resource type="Resource" path="res://data/tree/anointing.tres" id="anointing"]
 [ext_resource type="Resource" path="res://data/tree/heavy_arm.tres" id="heavy_arm"]
-[ext_resource type="Resource" path="res://data/tree/momentum.tres" id="momentum"]
 [ext_resource type="Resource" path="res://data/tree/shatter.tres" id="shatter"]
+[ext_resource type="Resource" path="res://data/tree/brawler.tres" id="brawler"]
+[ext_resource type="Resource" path="res://data/tree/long_reach.tres" id="long_reach"]
+[ext_resource type="Resource" path="res://data/tree/zealous_blade.tres" id="zealous_blade"]
+[ext_resource type="Resource" path="res://data/tree/burning_bush.tres" id="burning_bush"]
+[ext_resource type="Resource" path="res://data/tree/ecstasy.tres" id="ecstasy"]
+[ext_resource type="Resource" path="res://data/tree/good_star.tres" id="good_star"]
+[ext_resource type="Resource" path="res://data/tree/tide.tres" id="tide"]
+[ext_resource type="Resource" path="res://data/tree/momentum.tres" id="momentum"]
+[ext_resource type="Resource" path="res://data/tree/cadence.tres" id="cadence"]
+[ext_resource type="Resource" path="res://data/tree/unholy_blade.tres" id="unholy_blade"]
+[ext_resource type="Resource" path="res://data/tree/burning_mind.tres" id="burning_mind"]
+[ext_resource type="Resource" path="res://data/tree/quietude.tres" id="quietude"]
+[ext_resource type="Resource" path="res://data/tree/colossus.tres" id="colossus"]
 [ext_resource type="Resource" path="res://data/affinities/fire.tres" id="fire"]
 [ext_resource type="Resource" path="res://data/affinities/water.tres" id="water"]
-[ext_resource type="Resource" path="res://data/affinities/explosion.tres" id="explosion"]
+[ext_resource type="Resource" path="res://data/affinities/radiance.tres" id="radiance"]
+[ext_resource type="Resource" path="res://data/affinities/fervor.tres" id="fervor"]
 
 [resource]
 script = ExtResource("script")
-points = 7
-branches = Array[String](["Maîtrise de l'épée", "Intelligence", "Chance", "Maîtrise du gourdin"])
+points = 8
+branches = Array[String](["Maîtrise de l'épée", "Foi", "Béatitude", "Maîtrise du gourdin"])
 weapons = Array[ExtResource("weapon_script")]([ExtResource("sword"), ExtResource("club")])
-nodes = Array[ExtResource("node_script")]([ExtResource("keen_edge"), ExtResource("cadence"), ExtResource("long_reach"), ExtResource("ash_letters"), ExtResource("fevered_reading"), ExtResource("burning_mind"), ExtResource("lucky_hand"), ExtResource("fair_current"), ExtResource("good_star"), ExtResource("heavy_arm"), ExtResource("momentum"), ExtResource("shatter")])
-affinities = Array[ExtResource("affinity_script")]([ExtResource("fire"), ExtResource("water"), ExtResource("explosion")])
+common_skills = Array[ExtResource("skill_script")]([ExtResource("flurry")])
+nodes = Array[ExtResource("node_script")]([ExtResource("high_guard"), ExtResource("sure_hand"), ExtResource("morning_prayer"), ExtResource("ash_letters"), ExtResource("serene_smile"), ExtResource("light_step"), ExtResource("broad_back"), ExtResource("grip"), ExtResource("keen_edge"), ExtResource("long_thrust"), ExtResource("supple_wrist"), ExtResource("fevered_reading"), ExtResource("vow"), ExtResource("incense"), ExtResource("fair_current"), ExtResource("clear_song"), ExtResource("anointing"), ExtResource("heavy_arm"), ExtResource("shatter"), ExtResource("brawler"), ExtResource("long_reach"), ExtResource("zealous_blade"), ExtResource("burning_bush"), ExtResource("ecstasy"), ExtResource("good_star"), ExtResource("tide"), ExtResource("momentum"), ExtResource("cadence"), ExtResource("unholy_blade"), ExtResource("burning_mind"), ExtResource("quietude"), ExtResource("colossus")])
+affinities = Array[ExtResource("affinity_script")]([ExtResource("fire"), ExtResource("water"), ExtResource("radiance"), ExtResource("fervor")])

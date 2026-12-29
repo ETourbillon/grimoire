@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="TreeNodeData" format=3]
+
+[ext_resource type="Script" path="res://src/build/data/tree_node_data.gd" id="script"]
+[ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Texture2D" path="res://assets/tree/morning_prayer.svg" id="icon"]
+
+[sub_resource type="Resource" id="mod_0"]
+script = ExtResource("modifier_script")
+stat = &"faith"
+value = 1.0
+
+[sub_resource type="Resource" id="mod_1"]
+script = ExtResource("modifier_script")
+stat = &"max_hp"
+value = 4.0
+
+[resource]
+script = ExtResource("script")
+display_name = "Prière du matin"
+description = "+1 foi\n+4 PV max"
+icon = ExtResource("icon")
+angle = -67.5
+ring = 1
+is_root = true
+modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1")])

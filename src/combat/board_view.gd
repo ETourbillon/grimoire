@@ -30,6 +30,9 @@ var options_color: Color = COLOR_MOVE
 var selected: Array[Vector2i] = []
 ## Cases que chaque attaque annoncée touchera. Une case peut y figurer plusieurs fois.
 var danger: Array[Vector2i] = []
+## Zone où s'attarder brûle les ennemis, et sa couleur.
+var aura: Array[Vector2i] = []
+var aura_color: Color = Color.WHITE
 ## PV perdus par entité si l'action en préparation est confirmée.
 var predicted_losses: Dictionary[int, int] = {}
 ## Case où l'entité se trouvera si l'action en préparation est confirmée.
@@ -64,6 +67,7 @@ func clear_overlays() -> void:
 	options = []
 	selected = []
 	danger = []
+	aura = []
 	predicted_losses = {}
 	predicted_cells = {}
 	predicted_statuses = {}
@@ -94,6 +98,8 @@ func play(events: Array[CombatEvent]) -> void:
 			CombatEvent.Kind.STATUS:
 				_spawn_text(event.entity, "%s %d" % [event.status.display_name, event.amount], event.status.color)
 				await get_tree().create_timer(IMPACT_TIME).timeout
+			CombatEvent.Kind.EXPOSURE:
+				_spawn_text(event.entity, "%d" % event.amount, event.status.color)
 			CombatEvent.Kind.DEATH:
 				queue_redraw()
 
@@ -136,6 +142,8 @@ func _draw() -> void:
 func _draw_ground(cell: Vector2i) -> void:
 	var outline: PackedVector2Array = state.grid.cell_polygon(cell)
 	draw_colored_polygon(outline, COLORS_GROUND[state.grid.shade(cell)])
+	if cell in aura:
+		draw_colored_polygon(outline, Color(aura_color, 0.16))
 	for _hit: int in danger.count(cell):
 		draw_colored_polygon(outline, COLOR_DANGER)
 	if cell in options:
@@ -216,6 +224,11 @@ func _draw_marks(index: int) -> void:
 		draw_circle(spot, 13, status.color.darkened(0.45), true, -1.0, true)
 		_draw_text(spot + Vector2(0, 7), str(statuses[status]), Color.WHITE, FONT_SIZE - 1, 0)
 		row += 1
+	if entity.exposure > 0:
+		# Autant de braises que de tours passés dans l'aura.
+		for i: int in entity.exposure:
+			draw_circle(at + Vector2(-9 + 18 * i, 32), 6, Color.BLACK, true, -1.0, true)
+			draw_circle(at + Vector2(-9 + 18 * i, 32), 4.5, aura_color, true, -1.0, true)
 	if entity.intent != null:
 		var badge: Vector2 = at + Vector2(32.0 * back, -24)
 		draw_circle(badge, 13, COLOR_LOSS.darkened(0.35), true, -1.0, true)

@@ -5,14 +5,24 @@ extends CanvasLayer
 signal confirmed(build: CharacterBuild)
 
 const COLOR_MUTED: String = "#8f84a3"
+const KIND_NAMES: Dictionary[TreeNodeData.Kind, String] = {
+	TreeNodeData.Kind.SMALL: "Petit nœud",
+	TreeNodeData.Kind.NOTABLE: "Notable",
+	TreeNodeData.Kind.KEYSTONE: "Clé de voûte",
+}
 
 var _build: CharacterBuild
 var _hero: EntityData
 var _weapon_buttons: Array[Button] = []
 
 @onready var _tree: TreeView = $Background/Tree
-@onready var _points: Label = $Background/Points
-@onready var _reset: Button = $Background/Reset
+@onready var _points: Label = $Background/Detail/Points
+@onready var _reset: Button = $Background/Detail/Reset
+@onready var _node_name: Label = $Background/Detail/NodeName
+@onready var _node_kind: Label = $Background/Detail/NodeKind
+@onready var _node_text: Label = $Background/Detail/NodeText
+@onready var _node_note: Label = $Background/Detail/NodeNote
+@onready var _toggle: Button = $Background/Detail/Toggle
 @onready var _weapons: HBoxContainer = $Background/Side/Weapons
 @onready var _weapon_text: Label = $Background/Side/WeaponText
 @onready var _stats: Label = $Background/Side/Stats
@@ -22,6 +32,10 @@ var _weapon_buttons: Array[Button] = []
 
 func _ready() -> void:
 	_tree.node_tapped.connect(_on_node_tapped)
+	_tree.void_tapped.connect(func() -> void:
+		_tree.selected = null
+		_refresh())
+	_toggle.pressed.connect(func() -> void: _toggle_node(_tree.selected))
 	_reset.pressed.connect(func() -> void:
 		_build.nodes.clear()
 		_refresh())
@@ -64,29 +78,65 @@ func _create_weapon_buttons() -> void:
 		_weapon_buttons.append(button)
 
 
+## Un premier toucher montre le nœud, un second le prend ou le rend, comme en combat.
 func _on_node_tapped(node: TreeNodeData) -> void:
+	if node == _tree.selected:
+		_toggle_node(node)
+		return
+	_tree.selected = node
+	_refresh()
+
+
+func _toggle_node(node: TreeNodeData) -> void:
 	if node in _build.nodes:
 		_build.give_back(node)
 	else:
-		_build.take(node)
+		_build.take_route(node)
 	_refresh()
 
 
 func _refresh() -> void:
 	for i: int in _weapon_buttons.size():
 		_weapon_buttons[i].set_pressed_no_signal(_build.catalog.weapons[i] == _build.weapon)
+	_refresh_detail()
 	_tree.show_build(_build)
 	var left: int = _build.points_left()
 	_points.text = "%d point%s à dépenser" % [left, "s" if left > 1 else ""]
 	_reset.disabled = _build.nodes.is_empty()
-	_weapon_text.text = "%d dégâts. %s" % [_build.weapon.power, _build.weapon.description]
+	_weapon_text.text = "%d dégâts. %s\n%s" % [_build.weapon.power, _build.weapon.description,
+		", ".join(_build.skills().map(func(skill: SkillData) -> String: return skill.display_name))]
 	var hero: CombatEntity = CombatEntity.new(_hero, Vector2i.ZERO, true, _build)
-	_stats.text = "PV %d    PA %d    PM %d\nIntelligence %d    Chance %d" % [hero.hp, hero.ap, hero.mp,
-		hero.stat(StatModifier.INTELLIGENCE, 0), hero.stat(StatModifier.CHANCE, 0)]
+	_stats.text = "PV %d    PA %d    PM %d\nFoi %d    Béatitude %d" % [hero.hp, hero.ap, hero.mp,
+		hero.stat(StatModifier.FAITH, 0), hero.stat(StatModifier.BEATITUDE, 0)]
 	var pages: PackedStringArray = []
 	for affinity: AffinityData in _build.catalog.affinities:
 		pages.append(_page(affinity, hero))
 	_grimoire.text = "\n".join(pages)
+
+
+func _refresh_detail() -> void:
+	var node: TreeNodeData = _tree.selected
+	_toggle.visible = node != null
+	_tree.route = []
+	if node == null:
+		_node_name.text = "Ton arbre"
+		_node_kind.text = ""
+		_node_text.text = "Pars du centre. Plus tu t'en éloignes, plus tu te spécialises."
+		_node_note.text = "Touche un nœud pour le lire. Pince ou fais glisser pour explorer."
+		return
+	var route: Array[TreeNodeData] = _build.route_to(node)
+	var affordable: bool = route.size() <= _build.points_left()
+	if affordable:
+		_tree.route = route
+	_node_name.text = node.display_name
+	_node_kind.text = KIND_NAMES[node.kind]
+	_node_text.text = node.description
+	_node_note.text = "" if _build.is_useful(node) else "Sans effet avec cette arme."
+	_toggle.disabled = not affordable
+	if node in _build.nodes:
+		_toggle.text = "Rendre"
+	else:
+		_toggle.text = "Prendre (%d point%s)" % [route.size(), "s" if route.size() > 1 else ""]
 
 
 ## Une page se lit à mesure qu'on investit : rien, puis un indice, puis l'effet.
@@ -97,6 +147,6 @@ func _page(affinity: AffinityData, hero: CombatEntity) -> String:
 	for other: AffinityData in hero.affinities:
 		if affinity in other.replaces:
 			return "[color=%s]%s, fondu dans : %s.[/color]" % [COLOR_MUTED, affinity.display_name, other.display_name]
-	if affinity.needs.keys().all(func(stat: StringName) -> bool: return hero.stat(stat, 0) > 0):
+	if affinity.needs.keys().all(func(stat: StringName) -> bool: return hero.stat(stat, 0) * 2 >= affinity.needs[stat]):
 		return "[i]%s[/i]" % affinity.hint
 	return "[color=%s]Une page illisible.[/color]" % COLOR_MUTED

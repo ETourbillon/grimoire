@@ -8,18 +8,18 @@ const CATALOG: BuildCatalog = preload("res://data/build_catalog.tres")
 const BEAM: int = 5
 const MAX_TURNS: int = 30
 
-## Nœuds pris dans l'ordre, par nom de fichier dans `data/tree/`.
+## Arme, puis nœuds visés dans l'ordre, par nom de fichier dans `data/tree/`. Le chemin vers chacun est pris avec lui.
 const BUILDS: Dictionary[String, Array] = {
 	"épée nue": ["sword"],
 	"gourdin nu": ["club"],
-	"épée maîtrise": ["sword", "keen_edge", "cadence", "long_reach", "lucky_hand", "fair_current"],
-	"gourdin maîtrise": ["club", "heavy_arm", "momentum", "shatter", "lucky_hand", "fair_current"],
-	"épée feu": ["sword", "ash_letters", "fevered_reading", "burning_mind", "keen_edge", "cadence", "long_reach", "lucky_hand"],
-	"gourdin feu": ["club", "ash_letters", "fevered_reading", "burning_mind", "heavy_arm", "momentum", "shatter", "lucky_hand"],
-	"épée eau": ["sword", "lucky_hand", "fair_current", "good_star", "keen_edge", "cadence", "long_reach", "ash_letters"],
-	"gourdin eau": ["club", "lucky_hand", "fair_current", "good_star", "heavy_arm", "momentum", "shatter", "ash_letters"],
-	"épée explosion": ["sword", "ash_letters", "fevered_reading", "lucky_hand", "fair_current", "long_reach", "good_star", "burning_mind"],
-	"gourdin explosion": ["club", "ash_letters", "fevered_reading", "lucky_hand", "fair_current", "heavy_arm", "momentum", "shatter"],
+	"épée maîtrise": ["sword", "unholy_blade", "sure_hand", "supple_wrist", "light_step"],
+	"gourdin maîtrise": ["club", "colossus", "grip", "brawler", "cadence"],
+	"épée radiance": ["sword", "burning_mind", "ash_letters", "zealous_blade", "sure_hand"],
+	"gourdin radiance": ["club", "burning_mind", "ash_letters", "broad_back", "heavy_arm"],
+	"épée eau": ["sword", "quietude", "light_step", "sure_hand", "supple_wrist"],
+	"gourdin eau": ["club", "tide", "good_star", "serene_smile", "heavy_arm"],
+	"épée ferveur": ["sword", "ecstasy", "serene_smile", "sure_hand", "supple_wrist", "long_thrust", "light_step"],
+	"gourdin ferveur": ["club", "ecstasy", "serene_smile", "broad_back", "heavy_arm", "shatter"],
 }
 
 
@@ -39,13 +39,14 @@ func _build(names: Array) -> CharacterBuild:
 	var build: CharacterBuild = CharacterBuild.new(CATALOG)
 	build.weapon = load("res://data/weapons/%s.tres" % names[0])
 	for node: String in names.slice(1):
-		if not build.take(load("res://data/tree/%s.tres" % node)):
+		if not build.take_route(load("res://data/tree/%s.tres" % node)):
 			printerr("Nœud hors d'atteinte : %s" % node)
 	return build
 
 
 func _run(label: String, caution: float, fights: int, first_seed: int, build: CharacterBuild) -> void:
 	var wins: int = 0
+	var unfinished: int = 0
 	var turns: int = 0
 	var hp_left: int = 0
 	var uses: Dictionary[String, int] = {}
@@ -66,11 +67,13 @@ func _run(label: String, caution: float, fights: int, first_seed: int, build: Ch
 			state.plan_enemies()
 			state.start_next_turn()
 		turns += state.turn
+		if state.outcome() == CombatState.Outcome.ONGOING:
+			unfinished += 1
 		if state.outcome() == CombatState.Outcome.VICTORY:
 			wins += 1
 			hp_left += state.player().hp
-	print("%s : %d/%d victoires, %.1f tours, %.0f PV restants en cas de victoire, %s" % [
-		label, wins, fights, float(turns) / fights, float(hp_left) / maxi(wins, 1), uses])
+	print("%s : %d/%d victoires, %d sans fin, %.1f tours, %.0f PV restants en cas de victoire, %s" % [
+		label, wins, fights, unfinished, float(turns) / fights, float(hp_left) / maxi(wins, 1), uses])
 
 
 func _best_turn(start: CombatState, caution: float) -> Dictionary:
@@ -97,7 +100,7 @@ func _expand(node: Dictionary) -> Array[Dictionary]:
 			var moved: CombatState = state.copy()
 			moved.move(CombatState.PLAYER, cell)
 			result.append({"state": moved, "skills": node["skills"]})
-	for skill: SkillData in state.player().data.skills:
+	for skill: SkillData in state.player().skills:
 		if not state.can_pay(CombatState.PLAYER, skill):
 			continue
 		for direction: Vector2i in state.aim_directions(skill):

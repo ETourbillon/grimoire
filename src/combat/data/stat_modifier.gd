@@ -17,14 +17,18 @@ const HITS: StringName = &"hits"
 const PUSH: StringName = &"push"
 const COLLISION_DAMAGE: StringName = &"collision_damage"
 ## Statistiques qui éveillent les affinités.
-const INTELLIGENCE: StringName = &"intelligence"
-const CHANCE: StringName = &"chance"
+const FAITH: StringName = &"faith"
+const BEATITUDE: StringName = &"beatitude"
+## Part des dégâts de chaque coup, en pourcentage, ajoutée en charges de `status`.
+const INFLICT: StringName = &"inflict"
 
 @export var stat: StringName = DAMAGE_DEALT
 @export var kind: Kind = Kind.FLAT
 @export var value: float = 0.0
 ## Le modificateur ne s'active que si l'action porte tous ces tags.
 @export var required_tags: Array[StringName] = []
+## État posé, pour `INFLICT` seulement.
+@export var status: StatusData
 
 
 func scaled(factor: float) -> StatModifier:
@@ -33,7 +37,12 @@ func scaled(factor: float) -> StatModifier:
 	result.kind = kind
 	result.value = value * factor
 	result.required_tags = required_tags
+	result.status = status
 	return result
+
+
+func applies_to(tags: Array[StringName]) -> bool:
+	return required_tags.all(func(tag: StringName) -> bool: return tag in tags)
 
 
 ## Additionne les bonus fixes, puis applique la somme des pourcentages. Jamais négatif.
@@ -43,7 +52,7 @@ static func resolve(base: float, target_stat: StringName, modifiers: Array[StatM
 	for modifier: StatModifier in modifiers:
 		if modifier.stat != target_stat:
 			continue
-		if not modifier.required_tags.all(func(tag: StringName) -> bool: return tag in tags):
+		if not modifier.applies_to(tags):
 			continue
 		if modifier.kind == Kind.FLAT:
 			flat += modifier.value

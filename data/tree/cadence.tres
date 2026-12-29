@@ -1,19 +1,24 @@
 [gd_resource type="Resource" script_class="TreeNodeData" format=3]
 
 [ext_resource type="Script" path="res://src/build/data/tree_node_data.gd" id="script"]
-[ext_resource type="Resource" path="res://data/tree/keen_edge.tres" id="keen_edge"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Resource" path="res://data/tree/brawler.tres" id="brawler"]
+[ext_resource type="Resource" path="res://data/tree/keen_edge.tres" id="keen_edge"]
+[ext_resource type="Texture2D" path="res://assets/tree/cadence.svg" id="icon"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
 stat = &"hits"
 value = 1.0
-required_tags = Array[StringName]([&"sword", &"multi_hit"])
+required_tags = Array[StringName]([&"multi_hit"])
 
 [resource]
 script = ExtResource("script")
 display_name = "Cadence"
-description = "Frappes multiples : +1 coup"
-place = Vector2i(0, 1)
-reached_from = Array[ExtResource("script")]([ExtResource("keen_edge")])
+description = "Rafale : +1 coup"
+icon = ExtResource("icon")
+kind = 1
+angle = 180.0
+ring = 3
+links = Array[ExtResource("script")]([ExtResource("brawler"), ExtResource("keen_edge")])
 modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0")])

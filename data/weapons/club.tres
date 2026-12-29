@@ -1,8 +1,11 @@
 [gd_resource type="Resource" script_class="WeaponData" format=3]
 
 [ext_resource type="Script" path="res://src/combat/data/weapon_data.gd" id="script"]
-[ext_resource type="Texture2D" path="res://assets/entities/hero_club.svg" id="sprite"]
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="skill_script"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+[ext_resource type="Resource" path="res://data/skills/thump.tres" id="thump"]
+[ext_resource type="Resource" path="res://data/skills/heavy_blow.tres" id="heavy_blow"]
+[ext_resource type="Texture2D" path="res://assets/entities/hero_club.svg" id="sprite"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
@@ -13,8 +16,9 @@ required_tags = Array[StringName]([&"multi_hit"])
 [resource]
 script = ExtResource("script")
 display_name = "Gourdin"
-description = "Lourd : frappe plus fort, mais Frappes multiples coûte 1 PA de plus."
+description = "Lourd : il repousse, mais Frappes multiples coûte 1 PA de plus."
 power = 12
 tags = Array[StringName]([&"club", &"bludgeoning"])
-wielder_sprite = ExtResource("sprite")
+skills = Array[ExtResource("skill_script")]([ExtResource("thump"), ExtResource("heavy_blow")])
 modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0")])
+wielder_sprite = ExtResource("sprite")

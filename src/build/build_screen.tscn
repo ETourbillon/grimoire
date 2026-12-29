@@ -72,22 +72,52 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 24
 text = "Combattre"
 
-[node name="Points" type="Label" parent="Background"]
-offset_left = 396.0
-offset_top = 16.0
-offset_right = 796.0
-offset_bottom = 72.0
-theme_override_font_sizes/font_size = 26
-vertical_alignment = 1
-
-[node name="Reset" type="Button" parent="Background"]
+[node name="Detail" type="VBoxContainer" parent="Background"]
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -184.0
+anchor_bottom = 1.0
+offset_left = -284.0
 offset_top = 16.0
 offset_right = -24.0
-offset_bottom = 72.0
+offset_bottom = -20.0
 grow_horizontal = 0
+theme_override_constants/separation = 12
+
+[node name="Points" type="Label" parent="Background/Detail"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+
+[node name="NodeName" type="Label" parent="Background/Detail"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+autowrap_mode = 3
+
+[node name="NodeKind" type="Label" parent="Background/Detail"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.788, 0.643, 0.361, 1)
+
+[node name="NodeText" type="Label" parent="Background/Detail"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="NodeNote" type="Label" parent="Background/Detail"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.561, 0.518, 0.639, 1)
+autowrap_mode = 3
+
+[node name="Toggle" type="Button" parent="Background/Detail"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 22
+
+[node name="Reset" type="Button" parent="Background/Detail"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 20
 text = "Tout rendre"
@@ -95,8 +125,9 @@ text = "Tout rendre"
 [node name="Tree" type="Control" parent="Background"]
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 396.0
-offset_top = 84.0
-offset_right = -24.0
+offset_left = 380.0
+offset_top = 16.0
+offset_right = -300.0
 offset_bottom = -20.0
+clip_contents = true
 script = ExtResource("2")
