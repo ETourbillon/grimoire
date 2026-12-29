@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="TerrainData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/terrain_data.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/terrain/brambles.svg" id="sprite"]
+[ext_resource type="Resource" path="res://data/terrain/flames.tres" id="flames"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Ronces"
+description = "Y entrer coûte 3 PV, y être poussé 7. Une lame les coupe, le feu les embrase."
+color = Color(0.36, 0.2, 0.3, 1)
+sprite = ExtResource("sprite")
+stands = true
+entry_damage = 3
+push_damage = 7
+cut_by = &"slashing"
+burns_into = ExtResource("flames")

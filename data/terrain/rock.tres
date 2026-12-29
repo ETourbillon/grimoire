@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TerrainData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/terrain_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Rocher"
+description = "Bloque la case. Un coup contondant plus fort que le double de sa résistance le fait voler en éclats, qui blessent tout le monde derrière lui."
+color = Color(0.42, 0.376, 0.47, 1)
+gauge = 14
+blocks = true
+shard_damage = 9

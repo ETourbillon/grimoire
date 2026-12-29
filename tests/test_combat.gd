@@ -4,6 +4,7 @@ const HERO: EntityData = preload("res://data/entities/hero.tres")
 const PROWLER: EntityData = preload("res://data/entities/prowler.tres")
 const GOLEM: EntityData = preload("res://data/entities/golem.tres")
 const SPITTER: EntityData = preload("res://data/entities/spitter.tres")
+const ROCK: TerrainData = preload("res://data/terrain/rock.tres")
 const ENCOUNTER: EncounterData = preload("res://data/encounters/build_trial.tres")
 
 var _arena_mods: Array[StatModifier] = []
@@ -90,7 +91,7 @@ func test_push_moves_the_target_until_it_hits_something() -> void:
 func test_piercing_line_stops_only_at_obstacles() -> void:
 	var skill: SkillData = _skill({"reach": 5, "piercing": true})
 	var state: CombatState = _arena(_fighter(20, skill), Vector2i(0, 0))
-	state.obstacles = [Vector2i(4, 0)]
+	state.set_terrain(Vector2i(4, 0), ROCK)
 	var enemies: Array[CombatEntity] = []
 	for x: int in [1, 3, 5]:
 		enemies.append(_add(state, _fighter(50, skill), Vector2i(x, 0)))
@@ -115,7 +116,8 @@ func test_prowler_chases_the_player_unless_blocked() -> void:
 	var prowler: CombatEntity = _add(state, PROWLER, Vector2i(4, 0))
 	state.plan_enemies()
 	var blocked: CombatState = state.copy()
-	blocked.obstacles = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
+	for cell: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+		blocked.set_terrain(cell, ROCK)
 	state.resolve_intents()
 	check_eq(state.player().hp < HERO.max_hp, true, "mordu")
 	check_eq(state.grid.distance(prowler.cell, Vector2i.ZERO), 1, "au contact")
@@ -155,7 +157,7 @@ func test_same_seed_gives_the_same_fight() -> void:
 		var first: CombatState = _build(fight_seed)
 		var second: CombatState = _build(fight_seed)
 		check_eq(_layout(first), _layout(second), "graine %d" % fight_seed)
-		check_eq(_layout(first).size(), ENCOUNTER.obstacle_count + ENCOUNTER.enemies.size() + 1, "taille")
+		check_eq(first.entities.size(), ENCOUNTER.enemies.size() + 1, "taille")
 
 
 func _build(fight_seed: int) -> CombatState:
@@ -165,4 +167,4 @@ func _build(fight_seed: int) -> CombatState:
 
 
 func _layout(state: CombatState) -> Array:
-	return state.obstacles + state.entities.map(func(entity: CombatEntity) -> Vector2i: return entity.cell)
+	return [state.terrain, state.gauges] + state.entities.map(func(entity: CombatEntity) -> Vector2i: return entity.cell)

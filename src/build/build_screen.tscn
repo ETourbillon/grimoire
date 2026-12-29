@@ -53,6 +53,39 @@ theme_override_font_sizes/normal_font_size = 18
 theme_override_font_sizes/italics_font_size = 18
 bbcode_enabled = true
 
+[node name="Power" type="HBoxContainer" parent="Background/Side"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Less" type="Button" parent="Background/Side/Power"]
+custom_minimum_size = Vector2(72, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 28
+text = "−"
+
+[node name="Gauge" type="ProgressBar" parent="Background/Side/Power"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+show_percentage = false
+
+[node name="Text" type="Label" parent="Background/Side/Power/Gauge"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="More" type="Button" parent="Background/Side/Power"]
+custom_minimum_size = Vector2(72, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 28
+text = "+"
+
 [node name="Actions" type="HBoxContainer" parent="Background/Side"]
 layout_mode = 2
 theme_override_constants/separation = 8

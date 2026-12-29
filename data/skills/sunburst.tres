@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Plein soleil"
+description = "Dépense 15 d'Éclat : un brasier dévaste tout à 3 cases à la ronde."
+ap_cost = 2
+gauge_cost = 15
+tags = Array[StringName]([&"area"])
+shape = 1
+reach = 3
+power_ratio = 2.5

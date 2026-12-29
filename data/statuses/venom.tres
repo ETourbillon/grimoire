@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("script")
 display_name = "Venin"
-description = "À la fin de ton tour, perd autant de PV que de charges, malgré l'armure. Puis le venin disparaît."
+description = "À la fin de son tour, perd autant de PV que de charges, malgré l'armure. Puis le venin disparaît."
 color = Color(0.62, 0.82, 0.3, 1)
 damage_per_charge = 1

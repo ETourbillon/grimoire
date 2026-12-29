@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://src/combat/data/affinity_data.gd" id="affinity_script"]
 [ext_resource type="Resource" path="res://data/weapons/sword.tres" id="sword"]
 [ext_resource type="Resource" path="res://data/weapons/club.tres" id="club"]
+[ext_resource type="Resource" path="res://data/weapons/sling.tres" id="sling"]
 [ext_resource type="Resource" path="res://data/skills/flurry.tres" id="flurry"]
 [ext_resource type="Resource" path="res://data/tree/high_guard.tres" id="high_guard"]
 [ext_resource type="Resource" path="res://data/tree/sure_hand.tres" id="sure_hand"]
@@ -49,7 +50,7 @@
 script = ExtResource("script")
 points = 8
 branches = Array[String](["Maîtrise de l'épée", "Foi", "Béatitude", "Maîtrise du gourdin"])
-weapons = Array[ExtResource("weapon_script")]([ExtResource("sword"), ExtResource("club")])
+weapons = Array[ExtResource("weapon_script")]([ExtResource("sword"), ExtResource("club"), ExtResource("sling")])
 common_skills = Array[ExtResource("skill_script")]([ExtResource("flurry")])
 nodes = Array[ExtResource("node_script")]([ExtResource("high_guard"), ExtResource("sure_hand"), ExtResource("morning_prayer"), ExtResource("ash_letters"), ExtResource("serene_smile"), ExtResource("light_step"), ExtResource("broad_back"), ExtResource("grip"), ExtResource("keen_edge"), ExtResource("long_thrust"), ExtResource("supple_wrist"), ExtResource("fevered_reading"), ExtResource("vow"), ExtResource("incense"), ExtResource("fair_current"), ExtResource("clear_song"), ExtResource("anointing"), ExtResource("heavy_arm"), ExtResource("shatter"), ExtResource("brawler"), ExtResource("long_reach"), ExtResource("zealous_blade"), ExtResource("burning_bush"), ExtResource("ecstasy"), ExtResource("good_star"), ExtResource("tide"), ExtResource("momentum"), ExtResource("cadence"), ExtResource("unholy_blade"), ExtResource("burning_mind"), ExtResource("quietude"), ExtResource("colossus")])
 affinities = Array[ExtResource("affinity_script")]([ExtResource("fire"), ExtResource("water"), ExtResource("radiance"), ExtResource("fervor")])

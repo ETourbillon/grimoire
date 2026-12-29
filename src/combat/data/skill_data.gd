@@ -14,6 +14,7 @@ const FAMILIES: Dictionary[StringName, String] = {
 	&"thrust": "Allonge",
 	&"multi_hit": "Rafale",
 	&"impact": "Choc",
+	&"shot": "Tir",
 }
 
 @export var display_name: String = ""
@@ -35,6 +36,10 @@ const FAMILIES: Dictionary[StringName, String] = {
 ## Le lanceur court vers le joueur au moment de frapper, au lieu de se placer à l'avance.
 @export var pursues: bool = false
 @export var hits_own_side: bool = false
+## Inflige tout de suite les brûlures des cibles et les retire. Chacune remplit la jauge du lanceur.
+@export var consumes_burns: bool = false
+## Points de jauge dépensés, pour les capacités d'une affinité.
+@export var gauge_cost: int = 0
 
 
 func family_names() -> PackedStringArray:

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Moisson ardente"
+description = "Consume les brûlures à 2 cases à la ronde : leurs dégâts tombent tout de suite, et remplissent l'Éclat."
+ap_cost = 2
+tags = Array[StringName]([&"area"])
+shape = 1
+reach = 2
+hits = 0
+consumes_burns = true

@@ -2,11 +2,14 @@ class_name CombatEvent
 extends RefCounted
 ## Trace d'un changement d'état, pour l'affichage. Les entités y sont des index de CombatState.entities.
 
-enum Kind { MOVE, PUSH, SKILL, DAMAGE, STATUS, BLAST, EXPOSURE, DEATH }
+## IGNITE : l'entité prend feu. TERRAIN : des cases changent. TERRAIN_HIT : un obstacle est entamé.
+## STEAM : un nuage se forme. SHARDS : un rocher éclate. REVEAL : une entité cachée se montre.
+enum Kind { MOVE, PUSH, SKILL, DAMAGE, STATUS, BLAST, EXPOSURE, DEATH, IGNITE, TERRAIN, TERRAIN_HIT, STEAM, SHARDS, REVEAL }
 ## Origine d'un dégât.
-enum Cause { HIT, COLLISION, STATUS, BLAST }
+enum Cause { HIT, COLLISION, STATUS, BLAST, SHARDS, THORNS }
 
 var kind: Kind
+## -1 pour ce qui n'arrive qu'au terrain.
 var entity: int
 ## Entité à l'origine de l'événement.
 var source: int = -1
@@ -15,6 +18,10 @@ var amount: int = 0
 var skill: SkillData = null
 var status: StatusData = null
 var cause: Cause = Cause.HIT
+## Nouveau terrain des cases, ou null si elles sont dégagées.
+var terrain: TerrainData = null
+## Le joueur n'en voit rien : l'entité est restée cachée du début à la fin.
+var hidden: bool = false
 ## Cases parcourues, ou cases touchées pour une compétence ou une explosion.
 var cells: Array[Vector2i] = []
 
