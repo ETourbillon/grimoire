@@ -52,6 +52,29 @@ func distance(from: Vector2i, to: Vector2i) -> int:
 	return maxi(maxi(absi(d.x), absi(d.y)), absi(d.x - d.y))
 
 
+## Direction qui rapproche le plus de `to`. À égalité, la première dans le sens horaire.
+func direction_towards(from: Vector2i, to: Vector2i) -> Vector2i:
+	var best: Vector2i = DIRECTIONS[0]
+	for direction: Vector2i in DIRECTIONS:
+		var reach: int = distance(from, to)
+		if distance(from + direction * reach, to) < distance(from + best * reach, to):
+			best = direction
+	return best
+
+
+## Cône qui s'ouvre depuis `apex`, exclu : une case, puis trois, puis cinq…
+func cone(apex: Vector2i, direction: Vector2i, reach: int) -> Array[Vector2i]:
+	var turn: int = DIRECTIONS.find(direction)
+	var sides: Array[Vector2i] = [DIRECTIONS[(turn + 1) % 6], DIRECTIONS[(turn + 5) % 6]]
+	var result: Array[Vector2i] = []
+	for step: int in range(1, reach + 1):
+		result.append(apex + direction * step)
+		for side: Vector2i in sides:
+			for shift: int in range(1, step):
+				result.append(apex + direction * (step - shift) + side * shift)
+	return result.filter(contains)
+
+
 ## Centre de la case, dans le repère local du board.
 func cell_to_local(cell: Vector2i) -> Vector2:
 	return Vector2((cell.x - cell.y) * tile_size.x * 0.75, (cell.x + cell.y) * tile_size.y / 2.0)

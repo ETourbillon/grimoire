@@ -19,7 +19,9 @@ func start_turn(turn: int) -> void:
 
 
 func add(event: CombatEvent, state: CombatState) -> void:
-	var who: String = _name(event.entity, state)
+	if event.hidden:
+		return
+	var who: String = _name(event.entity, state) if event.entity >= 0 else ""
 	if event.kind == CombatEvent.Kind.DAMAGE:
 		_add_damage(event, who)
 		return
@@ -38,8 +40,29 @@ func add(event: CombatEvent, state: CombatState) -> void:
 			lines.append("  [color=%s]Explosion ![/color]" % COLOR_LOSS)
 		CombatEvent.Kind.EXPOSURE:
 			lines.append("  [color=%s]%s s'attarde près de toi (tour %d)[/color]" % [COLOR_MUTED, who, event.amount])
+		CombatEvent.Kind.IGNITE:
+			lines.append("  %s [color=%s]prend feu ![/color]" % [who, COLOR_LOSS])
+		CombatEvent.Kind.REVEAL:
+			lines.append("  %s sort de sa cachette" % who)
+		CombatEvent.Kind.STEAM:
+			lines.append("  [color=%s]L'eau s'évapore : un nuage de vapeur se forme[/color]" % COLOR_MUTED)
+		CombatEvent.Kind.SHARDS:
+			lines.append("  [color=%s]Le rocher vole en éclats ![/color]" % COLOR_LOSS)
+		CombatEvent.Kind.TERRAIN_HIT:
+			lines.append("  [color=%s]%s : -%d[/color]" % [COLOR_MUTED, event.terrain.display_name, event.amount])
+		CombatEvent.Kind.TERRAIN:
+			_add_terrain(event)
 		CombatEvent.Kind.DEATH:
 			lines.append("  %s [color=%s]meurt[/color]" % [who, COLOR_LOSS])
+
+
+## Un incendie touche plusieurs cases d'affilée : une seule ligne suffit.
+func _add_terrain(event: CombatEvent) -> void:
+	if event.terrain == null:
+		return
+	var line: String = "  [color=%s]Terrain : %s[/color]" % [COLOR_MUTED, event.terrain.display_name.to_lower()]
+	if lines.is_empty() or lines[-1] != line:
+		lines.append(line)
 
 
 func _add_damage(event: CombatEvent, who: String) -> void:
@@ -59,6 +82,10 @@ func _add_damage(event: CombatEvent, who: String) -> void:
 			detail = " (choc)"
 		CombatEvent.Cause.BLAST:
 			detail = " (explosion)"
+		CombatEvent.Cause.SHARDS:
+			detail = " (éclats)"
+		CombatEvent.Cause.THORNS:
+			detail = " (ronces)"
 		CombatEvent.Cause.STATUS:
 			detail = " (%s)" % event.status.display_name.to_lower()
 	lines.append("  %s [color=%s]-%d PV[/color]%s" % [who, COLOR_LOSS, _damage_total, detail])

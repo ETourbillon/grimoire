@@ -4,6 +4,11 @@ extends RefCounted
 
 const HIT_SCORE: float = 100.0
 const STEP_COST: float = 0.1
+## Par point de dégâts ou de brûlure subi en chemin : assez pour contourner des flammes, pas pour renoncer devant des ronces.
+const HAZARD_COST: float = 10.0
+## Attrait d'une cachette, et de l'eau par brûlure éteinte.
+const HIDING_SCORE: float = 1.5
+const WATER_SCORE: float = 2.0
 
 
 ## Se place puis annonce la prochaine action, s'il y en a une d'utile.
@@ -15,6 +20,9 @@ static func plan(state: CombatState, index: int) -> Array[CombatEvent]:
 			entity.intent = skill
 			entity.intent_direction = Vector2i.ZERO
 			return []
+	# Un joueur invisible ne se vise pas : l'ennemi attend.
+	if state.is_hidden(CombatState.PLAYER):
+		return []
 	return _reposition(state, index, entity.data.skills)
 
 
@@ -38,7 +46,7 @@ static func _reposition(state: CombatState, index: int, skills: Array[SkillData]
 	var best_score: float = -INF
 	for cell: Vector2i in paths:
 		var gap: int = absi(distances.get(cell, 999) - entity.data.preferred_distance)
-		var score: float = -gap - paths[cell].size() * STEP_COST
+		var score: float = -gap - paths[cell].size() * STEP_COST + _ground_score(state, entity, cell, paths[cell])
 		var skill: SkillData = null
 		var aim: Vector2i = Vector2i.ZERO
 		for candidate: SkillData in skills:
@@ -54,3 +62,17 @@ static func _reposition(state: CombatState, index: int, skills: Array[SkillData]
 			entity.intent = skill
 			entity.intent_direction = aim
 	return state.move(index, best_cell)
+
+
+static func _ground_score(state: CombatState, entity: CombatEntity, cell: Vector2i, path: Array) -> float:
+	var score: float = 0.0
+	for step: Vector2i in path:
+		if state.is_hazard(step):
+			score -= HAZARD_COST * (state.terrain[step].entry_damage + state.terrain[step].entry_charges)
+	if state.terrain.has(cell):
+		var ground: TerrainData = state.terrain[cell]
+		if ground.hides_small and entity.data.small:
+			score += HIDING_SCORE
+		if ground.steam_radius > 0:
+			score += WATER_SCORE * entity.burns()
+	return score

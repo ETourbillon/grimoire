@@ -11,6 +11,8 @@ extends Resource
 @export var modifiers: Array[StatModifier] = []
 ## Distance au joueur que l'IA cherche à tenir.
 @export var preferred_distance: int = 1
+## Assez petite pour disparaître dans les herbes hautes.
+@export var small: bool = false
 @export var color: Color = Color.WHITE
 ## Visuel tourné vers la droite, les pieds au bas de l'image.
 @export var sprite: Texture2D

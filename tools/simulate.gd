@@ -1,12 +1,14 @@
 extends SceneTree
 ## Joue des combats avec deux joueurs automatiques, pour repérer un déséquilibre entre les builds.
 ## Le prudent tient compte des attaques annoncées, le fonceur les ignore.
-## godot --headless --path . --script res://tools/simulate.gd -- [combats] [première graine] [build]
+## godot --headless --path . --script res://tools/simulate.gd -- [combats] [première graine] [build] [force des monstres, en %]
 
 const ENCOUNTER: EncounterData = preload("res://data/encounters/build_trial.tres")
 const CATALOG: BuildCatalog = preload("res://data/build_catalog.tres")
 const BEAM: int = 5
 const MAX_TURNS: int = 30
+
+var _monster_power: int = 100
 
 ## Arme, puis nœuds visés dans l'ordre, par nom de fichier dans `data/tree/`. Le chemin vers chacun est pris avec lui.
 const BUILDS: Dictionary[String, Array] = {
@@ -18,6 +20,9 @@ const BUILDS: Dictionary[String, Array] = {
 	"gourdin radiance": ["club", "burning_mind", "ash_letters", "broad_back", "heavy_arm"],
 	"épée eau": ["sword", "quietude", "light_step", "sure_hand", "supple_wrist"],
 	"gourdin eau": ["club", "tide", "good_star", "serene_smile", "heavy_arm"],
+	"fronde nue": ["sling"],
+	"fronde radiance": ["sling", "burning_mind", "ash_letters", "sure_hand", "grip"],
+	"fronde eau": ["sling", "quietude", "light_step", "sure_hand", "grip"],
 	"épée ferveur": ["sword", "ecstasy", "serene_smile", "sure_hand", "supple_wrist", "long_thrust", "light_step"],
 	"gourdin ferveur": ["club", "ecstasy", "serene_smile", "broad_back", "heavy_arm", "shatter"],
 }
@@ -28,6 +33,7 @@ func _initialize() -> void:
 	var fights: int = int(args[0]) if args.size() > 0 else 20
 	var first_seed: int = int(args[1]) if args.size() > 1 else 1
 	var only: String = args[2] if args.size() > 2 else ""
+	_monster_power = int(args[3]) if args.size() > 3 else 100
 	for label: String in BUILDS:
 		if only.is_empty() or label.contains(only):
 			_run(label + ", prudent", 1.0, fights, first_seed, _build(BUILDS[label]))
@@ -53,7 +59,7 @@ func _run(label: String, caution: float, fights: int, first_seed: int, build: Ch
 	for fight: int in fights:
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = first_seed + fight
-		var state: CombatState = EncounterBuilder.build(ENCOUNTER, rng, build)
+		var state: CombatState = EncounterBuilder.build(ENCOUNTER, rng, build, _monster_power)
 		while state.outcome() == CombatState.Outcome.ONGOING and state.turn <= MAX_TURNS:
 			var plan: Dictionary = _best_turn(state, caution)
 			state = plan["state"]
@@ -124,13 +130,12 @@ func _score(state: CombatState, caution: float) -> float:
 	return score
 
 
-## PV que les états en cours prendront encore après la fin de ce tour, comptés aux trois quarts.
+## PV que les états en cours prendront encore, comptés aux trois quarts.
 func _pending_damage(entity: CombatEntity) -> float:
 	var total: float = 0.0
 	for status: StatusData in entity.statuses:
-		if status.decay > 0:
-			var charges: int = entity.statuses[status] - status.decay
-			while charges > 0:
-				total += charges * status.damage_per_charge
-				charges -= status.decay
+		var charges: int = entity.statuses[status]
+		while charges > 0:
+			total += charges * status.damage_per_charge
+			charges = floori(charges / 2.0) if entity.on_fire and status.is_burn() else 0
 	return total * 0.75

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Pierre lourde"
+description = "Touche la première cible, jusqu'à 3 cases, et la repousse de 1 case. Un choc contre un obstacle ou une entité blesse les deux."
+ap_cost = 3
+tags = Array[StringName]([&"shot", &"impact"])
+reach = 3
+power_ratio = 1.4
+push = 1
+collision_damage = 3

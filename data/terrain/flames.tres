@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TerrainData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/terrain_data.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/terrain/flames.svg" id="sprite"]
+[ext_resource type="Resource" path="res://data/statuses/burning.tres" id="burning"]
+[ext_resource type="Resource" path="res://data/terrain/ash.tres" id="ash"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Flammes"
+description = "Y entrer donne 10 brûlures. Gagnent les herbes et les ronces voisines, puis s'éteignent en 2 tours."
+color = Color(0.62, 0.24, 0.1, 1)
+sprite = ExtResource("sprite")
+stands = true
+gauge = 2
+entry_status = ExtResource("burning")
+entry_charges = 10
+fades_into = ExtResource("ash")

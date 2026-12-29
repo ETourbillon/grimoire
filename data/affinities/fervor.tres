@@ -9,9 +9,10 @@
 script = ExtResource("script")
 display_name = "Ferveur"
 hint = "« Ne laisse jamais l'une rencontrer l'autre, ou… éloigne-toi. »"
-description = "Chaque cible touchée explose, et blesse tout ce qui l'entoure, toi compris."
+description = "Chaque cible touchée explose, et blesse tout ce qui l'entoure, toi compris. Plus de 5 brûlures sur la cible s'ajoutent à l'explosion. La vapeur explose aussi."
 color = Color(0.95, 0.4, 0.75, 1)
 needs = Dictionary[StringName, int]({&"faith": 2, &"beatitude": 2})
 power_per_point = 1.0
 replaces = Array[ExtResource("script")]([ExtResource("fire"), ExtResource("water"), ExtResource("radiance")])
 blast_radius = 1
+detonates_above = 5

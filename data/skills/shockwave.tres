@@ -5,9 +5,10 @@
 [resource]
 script = ExtResource("script")
 display_name = "Onde de choc"
-description = "Frappe tout le monde à 2 cases à la ronde, alliés compris."
-ap_cost = 0
+description = "Frappe tout le monde à 2 cases à la ronde, alliés compris, et repousse de 1 case."
+ap_cost = 3
 tags = Array[StringName]([&"impact", &"area"])
 shape = 1
 reach = 2
+push = 1
 hits_own_side = true

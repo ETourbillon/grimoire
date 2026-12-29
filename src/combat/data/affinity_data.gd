@@ -19,11 +19,22 @@ extends Resource
 ## Rayon de l'aura : qui y finit `aura_delay` tours de suite reçoit `status`. 0 : aucune.
 @export var aura_radius: int = 0
 @export var aura_delay: int = 2
+## Une cible touchée qui porte plus de brûlures que ce nombre les ajoute à l'explosion. 0 : jamais.
+@export var detonates_above: int = 0
+## Capacités offertes par l'affinité, et jauge qu'elles remplissent ou dépensent.
+@export var skills: Array[SkillData] = []
+@export var gauge_name: String = ""
+@export var gauge_max: int = 0
 
 
 func is_awakened(modifiers: Array[StatModifier]) -> bool:
 	return needs.keys().all(func(stat: StringName) -> bool:
 		return StatModifier.resolve(0, stat, modifiers, []) >= needs[stat])
+
+
+## Vrai si ses attaques et son aura mettent le feu au terrain.
+func is_fire() -> bool:
+	return status != null and status.is_burn()
 
 
 func power(modifiers: Array[StatModifier]) -> int:

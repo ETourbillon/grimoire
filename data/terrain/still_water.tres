@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TerrainData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/terrain_data.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/terrain/still_water.svg" id="sprite"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Eau stagnante"
+description = "Éteint les brûlures. S'il y en a trop, elle s'évapore : la vapeur rend invisible à 1 case à la ronde."
+color = Color(0.16, 0.36, 0.52, 1)
+sprite = ExtResource("sprite")
+gauge = 8
+gauge_spread = 2
+steam_radius = 1

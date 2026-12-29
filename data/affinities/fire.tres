@@ -7,7 +7,7 @@
 script = ExtResource("script")
 display_name = "Feu"
 hint = "« … la foi qui s'échauffe finit par… tout ce qu'elle touche. »"
-description = "Chaque coup laisse une brûlure."
+description = "Chaque coup laisse une brûlure, et enflamme herbes et ronces."
 color = Color(1, 0.58, 0.25, 1)
 needs = Dictionary[StringName, int]({&"faith": 2})
 power_per_point = 0.5
