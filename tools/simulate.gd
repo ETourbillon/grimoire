@@ -1,14 +1,14 @@
 extends SceneTree
 ## Joue des combats avec deux joueurs automatiques, pour repérer un déséquilibre entre les builds.
 ## Le prudent tient compte des attaques annoncées, le fonceur les ignore.
-## godot --headless --path . --script res://tools/simulate.gd -- [combats] [première graine] [build] [force des monstres, en %]
+## godot --headless --path . --script res://tools/simulate.gd -- [combats] [première graine] [build] [force des monstres, en %] [taille] [ennemis, en %] [décor, en %]
 
 const ENCOUNTER: EncounterData = preload("res://data/encounters/build_trial.tres")
 const CATALOG: BuildCatalog = preload("res://data/build_catalog.tres")
 const BEAM: int = 5
 const MAX_TURNS: int = 30
 
-var _monster_power: int = 100
+var _settings: FightSettings = FightSettings.new()
 
 ## Arme, puis nœuds visés dans l'ordre, par nom de fichier dans `data/tree/`. Le chemin vers chacun est pris avec lui.
 const BUILDS: Dictionary[String, Array] = {
@@ -33,7 +33,9 @@ func _initialize() -> void:
 	var fights: int = int(args[0]) if args.size() > 0 else 20
 	var first_seed: int = int(args[1]) if args.size() > 1 else 1
 	var only: String = args[2] if args.size() > 2 else ""
-	_monster_power = int(args[3]) if args.size() > 3 else 100
+	var names: Array[StringName] = [&"monster_power", &"map_size", &"enemy_density", &"terrain_density"]
+	for i: int in mini(args.size() - 3, names.size()):
+		_settings.set(names[i], int(args[3 + i]))
 	for label: String in BUILDS:
 		if only.is_empty() or label.contains(only):
 			_run(label + ", prudent", 1.0, fights, first_seed, _build(BUILDS[label]))
@@ -59,7 +61,7 @@ func _run(label: String, caution: float, fights: int, first_seed: int, build: Ch
 	for fight: int in fights:
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = first_seed + fight
-		var state: CombatState = EncounterBuilder.build(ENCOUNTER, rng, build, _monster_power)
+		var state: CombatState = EncounterBuilder.build(ENCOUNTER, rng, build, _settings)
 		while state.outcome() == CombatState.Outcome.ONGOING and state.turn <= MAX_TURNS:
 			var plan: Dictionary = _best_turn(state, caution)
 			state = plan["state"]

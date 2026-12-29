@@ -30,7 +30,12 @@ func cells() -> Array[Vector2i]:
 
 ## Cases à une distance de `radius` au plus, centre compris.
 func area(center: Vector2i, radius: int) -> Array[Vector2i]:
-	return cells().filter(func(cell: Vector2i) -> bool: return distance(center, cell) <= radius)
+	var result: Array[Vector2i] = []
+	for y: int in range(maxi(0, center.y - radius), mini(size.y, center.y + radius + 1)):
+		for x: int in range(maxi(0, center.x - radius), mini(size.x, center.x + radius + 1)):
+			if distance(center, Vector2i(x, y)) <= radius:
+				result.append(Vector2i(x, y))
+	return result
 
 
 ## Décalages vers les cases voisines. Les répéter trace une ligne droite.
@@ -98,6 +103,14 @@ func cell_polygon(cell: Vector2i) -> PackedVector2Array:
 		center + Vector2(-half.x / 2.0, half.y),
 		center + Vector2(-half.x, 0),
 	])
+
+
+## Rectangle qui contient toutes les cases, dans le repère local du board.
+func bounds() -> Rect2:
+	var left: float = cell_to_local(Vector2i(0, size.y - 1)).x
+	var right: float = cell_to_local(Vector2i(size.x - 1, 0)).x
+	var bottom: float = cell_to_local(size - Vector2i.ONE).y
+	return Rect2(Vector2(left, 0) - tile_size / 2.0, Vector2(right - left, bottom) + tile_size)
 
 
 ## Teinte de la case, entre 0 et 2. Deux voisines n'ont jamais la même.

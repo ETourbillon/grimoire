@@ -2,7 +2,7 @@ class_name BuildScreen
 extends CanvasLayer
 ## Choix de l'arme et des nœuds avant un combat. Travaille sur une copie, rendue par `confirmed`.
 
-signal confirmed(build: CharacterBuild, monster_power: int)
+signal confirmed(build: CharacterBuild)
 
 const COLOR_MUTED: String = "#8f84a3"
 const KIND_NAMES: Dictionary[TreeNodeData.Kind, String] = {
@@ -11,13 +11,7 @@ const KIND_NAMES: Dictionary[TreeNodeData.Kind, String] = {
 	TreeNodeData.Kind.KEYSTONE: "Clé de voûte",
 }
 
-## Force des monstres, en pourcentage.
-const POWER_MIN: int = 50
-const POWER_MAX: int = 300
-const POWER_STEP: int = 25
-
 var _build: CharacterBuild
-var _monster_power: int = 100
 var _hero: EntityData
 var _weapon_buttons: Array[Button] = []
 
@@ -33,10 +27,6 @@ var _weapon_buttons: Array[Button] = []
 @onready var _weapon_text: Label = $Background/Side/WeaponText
 @onready var _stats: Label = $Background/Side/Stats
 @onready var _grimoire: RichTextLabel = $Background/Side/Grimoire
-@onready var _power: ProgressBar = $Background/Side/Power/Gauge
-@onready var _power_text: Label = $Background/Side/Power/Gauge/Text
-@onready var _power_less: Button = $Background/Side/Power/Less
-@onready var _power_more: Button = $Background/Side/Power/More
 @onready var _back: Button = $Background/Side/Actions/Back
 
 
@@ -49,18 +39,13 @@ func _ready() -> void:
 	_reset.pressed.connect(func() -> void:
 		_build.nodes.clear()
 		_refresh())
-	_power.min_value = POWER_MIN - POWER_STEP
-	_power.max_value = POWER_MAX
-	_power_less.pressed.connect(_change_power.bind(-POWER_STEP))
-	_power_more.pressed.connect(_change_power.bind(POWER_STEP))
 	_back.pressed.connect(hide)
 	$Background/Side/Actions/Fight.pressed.connect(func() -> void:
 		hide()
-		confirmed.emit(_build, _monster_power))
+		confirmed.emit(_build))
 
 
-func open(build: CharacterBuild, hero: EntityData, can_go_back: bool, monster_power: int) -> void:
-	_monster_power = monster_power
+func open(build: CharacterBuild, hero: EntityData, can_go_back: bool) -> void:
 	_build = build.copy()
 	_hero = hero
 	_back.visible = can_go_back
@@ -68,11 +53,6 @@ func open(build: CharacterBuild, hero: EntityData, can_go_back: bool, monster_po
 		_create_weapon_buttons()
 	_refresh()
 	show()
-
-
-func _change_power(step: int) -> void:
-	_monster_power = clampi(_monster_power + step, POWER_MIN, POWER_MAX)
-	_refresh()
 
 
 func _create_weapon_buttons() -> void:
@@ -120,10 +100,6 @@ func _toggle_node(node: TreeNodeData) -> void:
 func _refresh() -> void:
 	for i: int in _weapon_buttons.size():
 		_weapon_buttons[i].set_pressed_no_signal(_build.catalog.weapons[i] == _build.weapon)
-	_power.value = _monster_power
-	_power_text.text = "Monstres %d %%" % _monster_power
-	_power_less.disabled = _monster_power == POWER_MIN
-	_power_more.disabled = _monster_power == POWER_MAX
 	_refresh_detail()
 	_tree.show_build(_build)
 	var left: int = _build.points_left()

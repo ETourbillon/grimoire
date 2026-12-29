@@ -2,18 +2,20 @@ extends Node2D
 ## Relie le doigt du joueur aux règles. Un premier toucher montre l'effet, un second confirme.
 
 const NO_CELL: Vector2i = BoardView.NO_CELL
+const LOG_MAX_HEIGHT: float = 200.0
 
 @export var encounter: EncounterData
 @export var catalog: BuildCatalog
+## Réglages proposés au lancement.
+@export var settings: FightSettings
 
 var _state: CombatState
 ## Le combat sans les ennemis cachés. Tout ce qui s'affiche avant d'agir vient de lui, pour ne rien trahir.
 var _seen: CombatState
 var _seed: int = 0
-## Force des monstres, en pourcentage.
-var _monster_power: int = 100
 var _build: CharacterBuild
 var _busy: bool = false
+var _enemy_phase: bool = false
 var _skill: SkillData = null
 ## Déplacement ou visée en attente de confirmation.
 var _pending_cell: Vector2i = NO_CELL
@@ -34,7 +36,10 @@ var _skill_buttons: Array[Button] = []
 @onready var _forecast: Label = $Ui/EndTurn/Forecast
 @onready var _end_turn: Button = $Ui/EndTurn/Button
 @onready var _skills: GridContainer = $Ui/Skills
-@onready var _change_build: Button = $Ui/ChangeBuild
+@onready var _order: TurnOrderView = $Ui/Order
+@onready var _change_build: Button = $Ui/Menu/ChangeBuild
+@onready var _change_map: Button = $Ui/Menu/ChangeMap
+@onready var _map_panel: MapPanel = $MapPanel
 @onready var _build_screen: BuildScreen = $BuildScreen
 @onready var _version: Label = $Ui/Version
 @onready var _result: Control = $Ui/Result
@@ -45,14 +50,20 @@ var _skill_buttons: Array[Button] = []
 func _ready() -> void:
 	_board.cell_tapped.connect(_on_cell_tapped)
 	_board.event_shown.connect(_on_event_shown)
-	get_viewport().size_changed.connect(_fit_log)
-	_fit_log()
 	_end_turn.pressed.connect(_on_end_turn_pressed)
+	_order.follow(_board)
+	_order.entity_tapped.connect(_on_entity_tapped)
 	_change_build.pressed.connect(_open_build_screen)
+	_change_map.pressed.connect(_open_map_panel)
+	_map_panel.settings_changed.connect(_draw_map.bind(false))
+	_map_panel.new_map_asked.connect(_draw_map.bind(true))
+	_map_panel.closed.connect(_close_map_panel)
+	$Ui/Result/Box/Map.pressed.connect(_open_map_panel)
 	_build_screen.confirmed.connect(_on_build_confirmed)
 	$Ui/Result/Box/Build.pressed.connect(_open_build_screen)
 	$Ui/Result/Box/Retry.pressed.connect(func() -> void: _start(_seed))
 	$Ui/Result/Box/New.pressed.connect(func() -> void: _start(_random_seed()))
+	settings = settings.duplicate()
 	_build = CharacterBuild.new(catalog)
 	_start(_random_seed())
 	_open_build_screen(false)
@@ -86,16 +97,17 @@ func _start(new_seed: int) -> void:
 	_seed = new_seed
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = _seed
-	_state = EncounterBuilder.build(encounter, rng, _build, _monster_power)
+	_state = EncounterBuilder.build(encounter, rng, _build, settings)
 	_create_skill_buttons()
 	_damage_received.clear()
 	_log = CombatLog.new()
 	_log.start_turn(_state.turn)
 	_refresh_log()
-	_version.text = "Version %s · combat n° %d · monstres à %d %%" % [
-		ProjectSettings.get_setting("application/config/version"), _seed, _monster_power]
+	_version.text = "Version %s · combat n° %d · carte %d × %d · monstres à %d %%" % [
+		ProjectSettings.get_setting("application/config/version"), _seed, settings.map_size, settings.map_size, settings.monster_power]
 	_result.hide()
 	_busy = false
+	_order.active = CombatState.PLAYER
 	_board.show_state(_state)
 	_reset_selection()
 
@@ -108,14 +120,46 @@ func _random_seed() -> int:
 
 
 func _open_build_screen(can_go_back: bool = true) -> void:
-	_build_screen.open(_build, encounter.player, can_go_back, _monster_power)
+	_build_screen.open(_build, encounter.player, can_go_back)
 
 
 ## Rejoue le même combat, pour comparer les builds sur le même terrain.
-func _on_build_confirmed(build: CharacterBuild, monster_power: int) -> void:
+func _on_build_confirmed(build: CharacterBuild) -> void:
 	_build = build
-	_monster_power = monster_power
 	_start(_seed)
+
+
+## Laisse la place au board, que le panneau redessine en direct.
+func _open_map_panel() -> void:
+	if not _busy:
+		_reset_selection()
+	$Ui.hide()
+	_map_panel.open(settings, encounter)
+	_map_panel.refresh(_seed)
+	_board.covered_width = MapPanel.WIDTH
+	_board.frame()
+
+
+func _draw_map(new_seed: bool) -> void:
+	_start(_random_seed() if new_seed else _seed)
+	_map_panel.refresh(_seed)
+
+
+func _close_map_panel() -> void:
+	_board.covered_width = 0.0
+	_board.frame()
+	$Ui.show()
+
+
+## Toucher une vignette de l'ordre du tour montre l'entité, où qu'elle soit sur la carte.
+func _on_entity_tapped(index: int) -> void:
+	_board.follow_entity(index)
+	if _busy:
+		return
+	_reset_selection()
+	if index != CombatState.PLAYER:
+		_inspected = index
+		_refresh()
 
 
 func _on_skill_pressed(skill: SkillData) -> void:
@@ -126,7 +170,7 @@ func _on_skill_pressed(skill: SkillData) -> void:
 
 
 func _on_cell_tapped(cell: Vector2i) -> void:
-	if _busy:
+	if _busy or _map_panel.visible:
 		return
 	_inspected = -1
 	_inspected_cell = cell
@@ -169,20 +213,32 @@ func _on_end_turn_pressed() -> void:
 	_busy = true
 	_reset_selection()
 	_board.clear_overlays()
+	_enemy_phase = true
+	_board.follow_entity(CombatState.PLAYER)
 	var attacks: Array[CombatEvent] = _state.resolve_intents()
 	await _board.play(attacks)
 	if _state.outcome() == CombatState.Outcome.ONGOING:
 		await _board.play(_state.plan_enemies())
 		_state.start_next_turn()
+		_order.active = CombatState.PLAYER
 		_log.start_turn(_state.turn)
 		_refresh_log()
+	_enemy_phase = false
 	_after_events()
 
 
 func _on_event_shown(event: CombatEvent) -> void:
+	if _enemy_phase and _is_own_turn(event):
+		_order.active = event.entity
 	_count_damage(event, _state, _damage_received)
 	_log.add(event, _state)
 	_refresh_log()
+
+
+## Vrai si l'événement n'arrive qu'au tour de son entité : elle agit, ou subit ses propres états.
+func _is_own_turn(event: CombatEvent) -> bool:
+	return event.kind in [CombatEvent.Kind.MOVE, CombatEvent.Kind.SKILL] \
+		or (event.kind == CombatEvent.Kind.DAMAGE and event.cause == CombatEvent.Cause.STATUS and event.source == -1)
 
 
 ## Ajoute à `totals` les PV perdus par le joueur, par origine.
@@ -206,16 +262,16 @@ func _refresh_log() -> void:
 	var bar: VScrollBar = _log_panel.get_v_scroll_bar()
 	var follows: bool = bar.value >= bar.max_value - bar.page - 4.0
 	_log_text.text = "\n".join(_log.lines)
+	await get_tree().process_frame
+	_fit_log()
 	if follows:
-		await get_tree().process_frame
 		await get_tree().process_frame
 		_log_panel.scroll_vertical = int(bar.max_value)
 
 
-## Occupe le coin libre au-dessus du bord gauche du board, plus haut quand l'écran est plus large.
+## Le journal grandit avec son texte, puis défile : il cache ainsi le moins possible du board.
 func _fit_log() -> void:
-	var extra_width: float = get_viewport_rect().size.x - 1280.0
-	_log_panel.size.y = clampf(200.0 + extra_width / 5.0, 120.0, 440.0)
+	_log_panel.size.y = minf(_log_text.get_content_height() + _log_panel.get_theme_stylebox(&"panel").get_minimum_size().y, LOG_MAX_HEIGHT)
 
 
 func _perform(events: Array[CombatEvent]) -> void:
@@ -285,10 +341,16 @@ func _refresh() -> void:
 		_skill_buttons[i].set_pressed_no_signal(skill == _skill)
 	_end_turn.disabled = _busy
 	_change_build.disabled = _busy
+	_change_map.disabled = _busy
+	_order.inspected = _inspected
 	if _busy:
 		_forecast.text = ""
 		_info.text = ""
+		_forecast.hide()
+		_info.hide()
 		return
+	_forecast.show()
+	_info.show()
 	var preview: CombatState = _seen.copy()
 	var events: Array[CombatEvent] = _play_pending(preview)
 	_refresh_board(preview, events)

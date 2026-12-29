@@ -6,11 +6,38 @@
 [ext_resource type="Resource" path="res://data/encounters/build_trial.tres" id="3"]
 [ext_resource type="Resource" path="res://data/build_catalog.tres" id="5"]
 [ext_resource type="PackedScene" path="res://src/build/build_screen.tscn" id="6"]
+[ext_resource type="Script" path="res://src/combat/turn_order_view.gd" id="7"]
+[ext_resource type="PackedScene" path="res://src/combat/map_panel.tscn" id="8"]
+[ext_resource type="Resource" path="res://data/fight_settings.tres" id="9"]
+
+[sub_resource type="StyleBoxFlat" id="backdrop"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.086, 0.071, 0.106, 0.8)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="button"]
+bg_color = Color(0.13, 0.115, 0.155, 0.93)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="Theme" id="hud"]
+Button/styles/disabled = SubResource("button")
+Button/styles/hover = SubResource("button")
+Button/styles/normal = SubResource("button")
 
 [node name="CombatScreen" type="Node2D"]
 script = ExtResource("1")
 encounter = ExtResource("3")
 catalog = ExtResource("5")
+settings = ExtResource("9")
 
 [node name="Board" type="Node2D" parent="."]
 script = ExtResource("2")
@@ -18,37 +45,64 @@ script = ExtResource("2")
 [node name="Ui" type="CanvasLayer" parent="."]
 
 [node name="Stats" type="Label" parent="Ui"]
-offset_left = 24.0
-offset_top = 16.0
-offset_right = 484.0
-offset_bottom = 56.0
+offset_left = 14.0
+offset_top = 12.0
+offset_right = 14.0
+offset_bottom = 12.0
+theme_override_styles/normal = SubResource("backdrop")
 theme_override_font_sizes/font_size = 24
 
 [node name="Info" type="Label" parent="Ui"]
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -444.0
-offset_top = 16.0
-offset_right = -24.0
-offset_bottom = 136.0
+offset_left = -454.0
+offset_top = 12.0
+offset_right = -14.0
+offset_bottom = 12.0
+theme_override_styles/normal = SubResource("backdrop")
 grow_horizontal = 0
 theme_override_font_sizes/font_size = 20
 horizontal_alignment = 2
 autowrap_mode = 3
 
-[node name="ChangeBuild" type="Button" parent="Ui"]
+[node name="Menu" type="HBoxContainer" parent="Ui"]
+theme = SubResource("hud")
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -130.0
-offset_top = 16.0
-offset_right = 130.0
-offset_bottom = 72.0
+offset_left = -120.0
+offset_top = 12.0
+offset_right = 120.0
+offset_bottom = 68.0
 grow_horizontal = 2
+theme_override_constants/separation = 8
+
+[node name="ChangeBuild" type="Button" parent="Ui/Menu"]
+layout_mode = 2
+size_flags_horizontal = 3
 focus_mode = 0
 theme_override_font_sizes/font_size = 20
-text = "Changer de build"
+text = "Build"
+
+[node name="ChangeMap" type="Button" parent="Ui/Menu"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+text = "Carte"
+
+[node name="Order" type="Control" parent="Ui"]
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 500.0
+offset_top = -130.0
+offset_right = -374.0
+offset_bottom = -10.0
+grow_vertical = 0
+script = ExtResource("7")
 
 [node name="Skills" type="GridContainer" parent="Ui"]
+theme = SubResource("hud")
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 24.0
@@ -61,6 +115,7 @@ theme_override_constants/v_separation = 8
 columns = 2
 
 [node name="EndTurn" type="VBoxContainer" parent="Ui"]
+theme = SubResource("hud")
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
@@ -76,6 +131,7 @@ alignment = 2
 
 [node name="Forecast" type="Label" parent="Ui/EndTurn"]
 layout_mode = 2
+theme_override_styles/normal = SubResource("backdrop")
 theme_override_font_sizes/font_size = 20
 horizontal_alignment = 2
 autowrap_mode = 3
@@ -97,6 +153,23 @@ offset_bottom = -6.0
 grow_vertical = 0
 theme_override_font_sizes/font_size = 14
 modulate = Color(1, 1, 1, 0.6)
+
+[node name="Log" type="ScrollContainer" parent="Ui"]
+offset_left = 14.0
+offset_top = 62.0
+offset_right = 324.0
+offset_bottom = 264.0
+theme_override_styles/panel = SubResource("backdrop")
+horizontal_scroll_mode = 0
+
+[node name="Text" type="RichTextLabel" parent="Ui/Log"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_font_sizes/normal_font_size = 18
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
 
 [node name="Result" type="ColorRect" parent="Ui"]
 visible = false
@@ -142,6 +215,13 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 24
 text = "Changer de build"
 
+[node name="Map" type="Button" parent="Ui/Result/Box"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Régler la carte"
+
 [node name="New" type="Button" parent="Ui/Result/Box"]
 custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
@@ -149,21 +229,7 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 24
 text = "Nouveau combat"
 
-[node name="Log" type="ScrollContainer" parent="Ui"]
-offset_left = 24.0
-offset_top = 64.0
-offset_right = 324.0
-offset_bottom = 264.0
-horizontal_scroll_mode = 0
-
-[node name="Text" type="RichTextLabel" parent="Ui/Log"]
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
-theme_override_font_sizes/normal_font_size = 18
-bbcode_enabled = true
-fit_content = true
-scroll_active = false
+[node name="MapPanel" parent="." instance=ExtResource("8")]
 
 [node name="BuildScreen" parent="." instance=ExtResource("6")]
 

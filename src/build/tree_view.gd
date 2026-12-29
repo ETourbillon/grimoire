@@ -19,8 +19,6 @@ const MARGIN: float = 34.0
 const CENTER_RADIUS: float = 30.0
 const MAX_ZOOM: float = 1.8
 const ZOOM_TIME: float = 0.2
-## En deçà, un doigt qui glisse compte encore comme un toucher.
-const DRAG_THRESHOLD: float = 14.0
 ## Un doigt est moins précis qu'une souris : on accepte un toucher un peu à côté.
 const TOUCH_MARGIN: float = 14.0
 const TITLE_SIZE: int = 20
@@ -35,13 +33,14 @@ var _build: CharacterBuild
 var _zoom: float = 1.0
 ## Décalage de l'arbre à l'écran, utile seulement une fois zoomé.
 var _pan: Vector2 = Vector2.ZERO
-var _touches: Dictionary[int, Vector2] = {}
-var _touch_start: Vector2 = Vector2.ZERO
-var _dragging: bool = false
+var _gesture: TouchGesture = TouchGesture.new()
 var _tween: Tween
 
 
 func _ready() -> void:
+	_gesture.tapped.connect(_on_tapped)
+	_gesture.dragged.connect(func(motion: Vector2) -> void: _set_view(_zoom, _pan + motion))
+	_gesture.pinched.connect(_on_pinched)
 	resized.connect(func() -> void: _set_view(1.0, Vector2.ZERO))
 
 
@@ -53,25 +52,13 @@ func show_build(build: CharacterBuild) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if _build == null:
 		return
-	if event is InputEventScreenTouch:
-		_on_touch(event)
-	elif event is InputEventScreenDrag and _touches.has(event.index):
-		_on_drag(event)
+	if event is InputEventScreenTouch and event.pressed and _tween != null:
+		_tween.kill()
+	_gesture.handle(event)
 
 
-func _on_touch(touch: InputEventScreenTouch) -> void:
-	if touch.pressed:
-		if _tween != null:
-			_tween.kill()
-		_touches[touch.index] = touch.position
-		# Un second doigt annule le toucher en cours : c'est un pincement.
-		_dragging = _touches.size() > 1
-		_touch_start = touch.position
-		return
-	_touches.erase(touch.index)
-	if not _touches.is_empty() or _dragging or touch.canceled:
-		return
-	var node: TreeNodeData = node_at(touch.position)
+func _on_tapped(point: Vector2) -> void:
+	var node: TreeNodeData = node_at(point)
 	if node == null:
 		_animate_to(1.0, Vector2.ZERO)
 		void_tapped.emit()
@@ -82,18 +69,9 @@ func _on_touch(touch: InputEventScreenTouch) -> void:
 	node_tapped.emit(node)
 
 
-func _on_drag(drag: InputEventScreenDrag) -> void:
-	var before: Vector2 = _touches[drag.index]
-	if _touches.size() == 1:
-		_dragging = _dragging or drag.position.distance_to(_touch_start) > DRAG_THRESHOLD
-		if _dragging:
-			_set_view(_zoom, _pan + drag.position - before)
-	else:
-		var other: Vector2 = _touches[_touches.keys().filter(func(index: int) -> bool: return index != drag.index)[0]]
-		var zoom: float = clampf(_zoom * drag.position.distance_to(other) / maxf(before.distance_to(other), 1.0), 1.0, MAX_ZOOM)
-		_set_view(zoom, _pan_around((drag.position + other) / 2.0, zoom))
-	if _dragging:
-		_touches[drag.index] = drag.position
+func _on_pinched(center: Vector2, ratio: float) -> void:
+	var zoom: float = clampf(_zoom * ratio, 1.0, MAX_ZOOM)
+	_set_view(zoom, _pan_around(center, zoom))
 
 
 ## Décalage qui garde ce point de l'écran immobile en passant à ce zoom.

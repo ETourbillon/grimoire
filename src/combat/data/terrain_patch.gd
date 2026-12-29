@@ -5,3 +5,5 @@ extends Resource
 @export var terrain: TerrainData
 @export var patches: int = 1
 @export var size: int = 1
+## Écart au hasard autour de `size`, tiré pour chaque groupe.
+@export var size_spread: int = 0

@@ -37,7 +37,7 @@ Prototype, étape 2 « Le build » : trois armes avec leurs compétences, deux d
 - Brûlures : infligées à la fin du tour de leur porteur, puis consommées. Au-delà de 5 (`StatusData.ignites_above`), il est « en feu » : la moitié seulement est consommée.
 - Caché (`is_hidden`) : petite entité dans les herbes, ou n'importe qui dans la vapeur. Attaquer ou être blessé révèle, jusqu'à la fin du tour ou au prochain déplacement.
 - La ferveur fait exploser les brûlures (au-delà de 5) et la vapeur. La radiance les consomme pour remplir l'Éclat (`AffinityData.skills`, `gauge_max`).
-- Force des monstres : un pourcentage passé à `EncounterBuilder`, qui devient des modificateurs de PV, dégâts, PA et PM.
+- Force des monstres : un pourcentage de `FightSettings`, qui devient des modificateurs de PV, dégâts, PA et PM.
 
 ## Build
 
@@ -49,6 +49,14 @@ Prototype, étape 2 « Le build » : trois armes avec leurs compétences, deux d
 - Une affinité (`data/affinities/`) s'éveille quand ses dévotions (`faith`, `beatitude`) atteignent un seuil, et transforme toutes les attaques. L'arbre ne l'annonce pas : seul le grimoire donne des indices. Un mélange remplace les éléments purs.
 - Un état (`data/statuses/`) se compte en charges et émet lui aussi des modificateurs.
 - Changer de build rejoue le même combat, pour comparer.
+
+## Carte aléatoire
+
+- `FightSettings` règle un combat : taille du board, densité d'ennemis et de décor, force des monstres. Les densités sont des pourcentages de la rencontre (`EncounterData`), rapportés à la surface. Ses valeurs par défaut sont le combat de référence, celui des tests et des simulations ; `data/fight_settings.tres` donne les réglages au lancement du jeu.
+- `EncounterBuilder` tire la carte avec la graine et ces réglages. Tout réglage permis doit donner une carte jouable (`test_encounter.gd`).
+- `MapPanel` modifie les réglages à côté du board, redessiné à chaque changement.
+- Ordre du tour : le joueur, puis les ennemis dans l'ordre de `CombatState.entities`, tiré avec la carte. `TurnOrderView` l'affiche d'après ce que montre `BoardView` : un ennemi caché y reste un « ? ».
+- `BoardView` défile et zoome : ne jamais supposer que tout le board est à l'écran. Ce qui se passe hors de l'écran ne prend pas de temps. Les gestes passent par `TouchGesture`, commun avec l'arbre.
 
 ## Conventions
 
@@ -62,7 +70,7 @@ Prototype, étape 2 « Le build » : trois armes avec leurs compétences, deux d
 ```bash
 godot --headless --path . --import                                   # après un clone ou un nouveau class_name
 godot --headless --path . --script res://tests/run_tests.gd          # tests
-godot --headless --path . --script res://tools/simulate.gd -- 6 1 eau   # 6 combats simulés par build dont le nom contient « eau », à partir de la graine 1 (sans nom : tous, plusieurs minutes). Un 4e nombre règle la force des monstres en %
+godot --headless --path . --script res://tools/simulate.gd -- 6 1 eau   # 6 combats simulés par build dont le nom contient « eau », à partir de la graine 1 (sans nom : tous, plusieurs minutes). Ensuite, dans l'ordre : force des monstres en %, taille, ennemis en %, décor en %
 GODOT=godot tools/build_web.sh                                       # export web dans build/web
 ```
 
