@@ -1,30 +1,27 @@
 class_name CharacterBuild
 extends RefCounted
-## L'assemblage choisi par le joueur : une arme et des nœuds de l'arbre.
+## Ce que le héros est devenu : son niveau, les nœuds de son arbre et les mutations de son bras.
+
+## Puissance gagnée à chaque niveau.
+const POWER_PER_LEVEL: int = 2
 
 var catalog: BuildCatalog
-var weapon: WeaponData
+## Chaque niveau donne aussi un point pour l'arbre.
+var level: int = 0
 var nodes: Array[TreeNodeData] = []
+var mutations: Array[MutationData] = []
+## Puissance tirée des corps consommés, en plus de leurs mutations.
+var flesh: int = 0
+## Forme choisie parmi celles que les mutations ont apportées.
+var form: SkillData.Form = SkillData.Form.NONE
 
 
 func _init(build_catalog: BuildCatalog) -> void:
 	catalog = build_catalog
-	weapon = catalog.weapons[0]
 
 
 func points_left() -> int:
-	return catalog.points - nodes.size()
-
-
-func can_take(node: TreeNodeData) -> bool:
-	return node not in nodes and points_left() > 0 and _is_reached(node)
-
-
-func take(node: TreeNodeData) -> bool:
-	if not can_take(node):
-		return false
-	nodes.append(node)
-	return true
+	return level - nodes.size()
 
 
 ## Nœuds à prendre pour atteindre celui-ci, lui compris, dans l'ordre et par le plus court chemin.
@@ -35,7 +32,7 @@ func route_to(node: TreeNodeData) -> Array[TreeNodeData]:
 	var queue: Array[TreeNodeData] = [node]
 	while not queue.is_empty():
 		var current: TreeNodeData = queue.pop_front()
-		if _is_reached(current):
+		if is_reached(current):
 			var route: Array[TreeNodeData] = []
 			while current != null:
 				route.append(current)
@@ -48,7 +45,7 @@ func route_to(node: TreeNodeData) -> Array[TreeNodeData]:
 	return []
 
 
-## Prend un nœud et ceux qui y mènent, ou rien si les points manquent.
+## Prend un nœud et ceux qui y mènent, ou rien si les points manquent. Un nœud pris ne se rend pas.
 func take_route(node: TreeNodeData) -> bool:
 	var route: Array[TreeNodeData] = route_to(node)
 	if route.is_empty() or route.size() > points_left():
@@ -57,48 +54,52 @@ func take_route(node: TreeNodeData) -> bool:
 	return true
 
 
-## Rend un nœud, avec ceux qui ne sont plus reliés au centre sans lui.
-func give_back(node: TreeNodeData) -> void:
-	nodes.erase(node)
-	var linked: Array[TreeNodeData] = nodes.filter(func(other: TreeNodeData) -> bool: return other.is_root)
-	var queue: Array[TreeNodeData] = linked.duplicate()
-	while not queue.is_empty():
-		for neighbor: TreeNodeData in catalog.neighbors(queue.pop_front()):
-			if neighbor in nodes and neighbor not in linked:
-				linked.append(neighbor)
-				queue.append(neighbor)
-	nodes = nodes.filter(func(other: TreeNodeData) -> bool: return other in linked)
+func is_reached(node: TreeNodeData) -> bool:
+	return node.is_root or catalog.neighbors(node).any(func(other: TreeNodeData) -> bool: return other in nodes)
 
 
-## Modificateurs de l'arme et de l'arbre, au même format.
-func modifiers() -> Array[StatModifier]:
-	var result: Array[StatModifier] = weapon.modifiers.duplicate()
-	for node: TreeNodeData in nodes:
-		result.append_array(node.modifiers)
+func mutate(mutation: MutationData) -> void:
+	mutations.append(mutation)
+	if mutation.form != SkillData.Form.NONE:
+		form = mutation.form
+
+
+## Formes que le bras peut prendre, dans l'ordre où il les a gagnées.
+func forms() -> Array[SkillData.Form]:
+	var result: Array[SkillData.Form] = []
+	for mutation: MutationData in mutations:
+		if mutation.form != SkillData.Form.NONE and mutation.form not in result:
+			result.append(mutation.form)
 	return result
 
 
-func skills() -> Array[SkillData]:
-	return weapon.skills + catalog.common_skills
+func modifiers() -> Array[StatModifier]:
+	var power: StatModifier = StatModifier.new()
+	power.value = level * POWER_PER_LEVEL + flesh
+	var result: Array[StatModifier] = [power]
+	for node: TreeNodeData in nodes:
+		result.append_array(node.modifiers)
+	for mutation: MutationData in mutations:
+		result.append_array(mutation.modifiers)
+	return result
+
+
+func tags() -> Array[StringName]:
+	var result: Array[StringName] = []
+	for mutation: MutationData in mutations:
+		result.append_array(mutation.tags)
+	return result
 
 
 func affinities() -> Array[AffinityData]:
 	return AffinityData.awakened(catalog.affinities, modifiers())
 
 
-func _is_reached(node: TreeNodeData) -> bool:
-	return node.is_root or catalog.neighbors(node).any(func(other: TreeNodeData) -> bool: return other in nodes)
-
-
-## Faux si aucun effet du nœud ne sert avec les compétences de l'arme en main.
-func is_useful(node: TreeNodeData) -> bool:
-	return node.modifiers.any(func(modifier: StatModifier) -> bool:
-		return modifier.required_tags.is_empty() or skills().any(func(skill: SkillData) -> bool:
-			return modifier.applies_to(weapon.tags + skill.tags)))
-
-
 func copy() -> CharacterBuild:
 	var other: CharacterBuild = CharacterBuild.new(catalog)
-	other.weapon = weapon
+	other.level = level
 	other.nodes = nodes.duplicate()
+	other.mutations = mutations.duplicate()
+	other.flesh = flesh
+	other.form = form
 	return other

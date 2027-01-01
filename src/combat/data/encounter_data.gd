@@ -6,7 +6,7 @@ extends Resource
 ## Terrains du board, dans l'ordre où ils sont placés.
 @export var terrain: Array[TerrainPatch] = []
 @export var player: EntityData
-## Ennemis de la carte de référence. Une carte plus grande y repioche.
+## Ennemis des tests et des cartes sans run. Une carte plus grande y repioche.
 @export var enemies: Array[EntityData] = []
 ## Distance minimale entre le joueur et un ennemi au départ.
 @export var min_enemy_distance: int = 5

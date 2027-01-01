@@ -6,6 +6,18 @@ enum Outcome { ONGOING, VICTORY, DEFEAT }
 
 const PLAYER: int = 0
 const OFF_BOARD: Vector2i = Vector2i(-99, -99)
+## Fins de tour pendant lesquelles un cadavre reste sur le board.
+const CORPSE_TURNS: int = 3
+## Consommer un cadavre : une fois par combat.
+const CONSUME_AP: int = 2
+const CONSUME_REACH: int = 3
+## Attaque qui partage sa puissance, en pourcentage : gain par coup en plus, perte par point de zone en plus,
+## perte par malus impossible à payer.
+const EXTRA_HIT: int = 10
+const EXTRA_ZONE: int = 10
+const UNPAID: int = 15
+## Un éclair saute à cette distance.
+const CHAIN_REACH: int = 2
 
 var grid: HexGrid
 ## Au plus un terrain par case, et sa réserve (voir `TerrainData.gauge`).
@@ -15,9 +27,13 @@ var gauges: Dictionary[Vector2i, int] = {}
 var steam: Dictionary[Vector2i, int] = {}
 ## Traces de cendre. Vrai si ce sont celles du joueur.
 var tracks: Dictionary[Vector2i, bool] = {}
-## Le joueur est toujours en premier. Les morts restent dans la liste.
+## Au plus un cadavre par case.
+var corpses: Dictionary[Vector2i, Corpse] = {}
+## Le joueur est toujours en premier. Les morts restent dans la liste, et un sbire relevé s'ajoute à la fin.
 var entities: Array[CombatEntity] = []
 var turn: int = 1
+## Le héros a déjà consommé un cadavre.
+var has_consumed: bool = false
 ## Entre la fin du tour du joueur et le début du suivant.
 var _enemy_phase: bool = false
 
@@ -29,7 +45,10 @@ func copy() -> CombatState:
 	other.gauges = gauges.duplicate()
 	other.steam = steam.duplicate()
 	other.tracks = tracks.duplicate()
+	for cell: Vector2i in corpses:
+		other.corpses[cell] = corpses[cell].copy()
 	other._enemy_phase = _enemy_phase
+	other.has_consumed = has_consumed
 	other.turn = turn
 	for entity: CombatEntity in entities:
 		other.entities.append(entity.copy())
@@ -100,6 +119,11 @@ func is_hazard(cell: Vector2i) -> bool:
 	return terrain.has(cell) and terrain[cell].is_hazard()
 
 
+## Dégâts et brûlures que subit qui entre sur cette case.
+func hazard_level(cell: Vector2i) -> int:
+	return terrain[cell].entry_damage + terrain[cell].entry_charges if is_hazard(cell) else 0
+
+
 func is_free(cell: Vector2i) -> bool:
 	return is_ground(cell) and entity_at(cell) == -1
 
@@ -139,15 +163,18 @@ func _is_seen_at(cell: Vector2i, viewer: int) -> bool:
 	return occupant != -1 and (entities[occupant].is_player == entities[viewer].is_player or not is_hidden(occupant))
 
 
-## Distance de marche depuis une case, en ignorant les entités.
-func walking_distances(from: Vector2i) -> Dictionary[Vector2i, int]:
+## Distance de marche jusqu'à une case, en ignorant les entités.
+## Chaque point de dégâts ou de brûlure subi en chemin compte pour `hazard_steps` pas de plus.
+func walking_distances(from: Vector2i, hazard_steps: int = 0) -> Dictionary[Vector2i, int]:
 	var distances: Dictionary[Vector2i, int] = {from: 0}
 	var queue: Array[Vector2i] = [from]
 	while not queue.is_empty():
 		var cell: Vector2i = queue.pop_front()
+		# On y entre en venant de la case voisine.
+		var distance: int = distances[cell] + 1 + hazard_steps * hazard_level(cell)
 		for neighbor: Vector2i in grid.neighbors(cell):
-			if is_ground(neighbor) and not distances.has(neighbor):
-				distances[neighbor] = distances[cell] + 1
+			if is_ground(neighbor) and distance < distances.get(neighbor, distance + 1):
+				distances[neighbor] = distance
 				queue.append(neighbor)
 	return distances
 
@@ -176,11 +203,18 @@ func can_pay(index: int, skill: SkillData) -> bool:
 		and entity.gauge >= skill.gauge_cost
 
 
-## Directions dans lesquelles la compétence peut se viser.
-func aim_directions(skill: SkillData) -> Array[Vector2i]:
-	if skill.shape == SkillData.Shape.AROUND:
-		return [Vector2i.ZERO]
-	return grid.directions()
+## Façons de viser depuis `origin` : des directions, ou pour TARGET l'écart vers chaque case à portée.
+func aims(index: int, skill: SkillData, origin: Vector2i) -> Array[Vector2i]:
+	match skill.shape:
+		SkillData.Shape.AROUND:
+			return [Vector2i.ZERO]
+		SkillData.Shape.LINE:
+			return grid.directions()
+	var result: Array[Vector2i] = []
+	for cell: Vector2i in grid.area(origin, entities[index].skill_stat(skill, StatModifier.REACH)):
+		if cell != origin and (not skill.straight or grid.is_straight(origin, cell)):
+			result.append(cell - origin)
+	return result
 
 
 ## Cases touchées si l'entité utilisait la compétence depuis `origin`. Un obstacle est touché, mais arrête une ligne.
@@ -192,6 +226,8 @@ func affected_cells(index: int, skill: SkillData, direction: Vector2i, origin: V
 			if cell != origin:
 				result.append(cell)
 		return result
+	if skill.shape == SkillData.Shape.TARGET:
+		return grid.zone(origin, origin + direction, entities[index].form, entities[index].skill_stat(skill, StatModifier.ZONE))
 	for step: int in range(1, reach + 1):
 		var cell: Vector2i = origin + direction * step
 		if not grid.contains(cell):
@@ -215,65 +251,165 @@ func use_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[Comba
 
 
 ## Dégâts d'un seul coup, avant recul. Sans cible, contre un obstacle.
-func hit_damage(attacker: CombatEntity, skill: SkillData, target: CombatEntity = null) -> int:
-	var tags: Array[StringName] = attacker.attack_tags(skill)
-	var amount: float = attacker.weapon.power * skill.power_ratio
-	amount = StatModifier.resolve(amount, StatModifier.DAMAGE_DEALT, attacker.active_modifiers(), tags)
+static func hit_damage(attacker: CombatEntity, skill: SkillData, target: CombatEntity = null) -> int:
+	var amount: float = attack_power(attacker, skill)
+	if skill.shares_power:
+		var hits: int = attacker.skill_stat(skill, StatModifier.HITS)
+		var extra_zone: int = attacker.skill_stat(skill, StatModifier.ZONE) - 1
+		amount *= (1.0 + EXTRA_HIT / 100.0 * (hits - 1)) * maxf(0.3, 1.0 - EXTRA_ZONE / 100.0 * extra_zone) / hits
+		amount = maxf(1.0, roundf(amount))
 	if target != null:
-		amount = StatModifier.resolve(amount, StatModifier.DAMAGE_TAKEN, target.active_modifiers(), tags)
+		amount = StatModifier.resolve(amount, StatModifier.DAMAGE_TAKEN, target.active_modifiers(), attacker.attack_tags(skill))
+		for affinity: AffinityData in attacker.affinities:
+			if affinity.shatters != null and target.statuses.has(affinity.shatters):
+				amount *= 1.0 + affinity.shatter_percent / 100.0
 	return roundi(amount)
 
 
-## Combien de fois un ennemi répète l'action annoncée, selon ses PA. Toujours au moins une.
-func intent_repeats(index: int) -> int:
+## Puissance totale d'une attaque, avant partage entre ses coups.
+static func attack_power(attacker: CombatEntity, skill: SkillData) -> float:
+	var modifiers: Array[StatModifier] = attacker.active_modifiers()
+	if skill.shares_power and attacker.unpaid_penalties(skill) > 0:
+		var penalty: StatModifier = StatModifier.new()
+		penalty.kind = StatModifier.Kind.PERCENT
+		penalty.value = -UNPAID * attacker.unpaid_penalties(skill)
+		modifiers = modifiers.duplicate()
+		modifiers.append(penalty)
+	var amount: float = StatModifier.resolve(attacker.weapon.power * skill.power_ratio, StatModifier.DAMAGE_DEALT,
+		modifiers, attacker.attack_tags(skill))
+	# Aussi affaibli soit-il, un monstre fait toujours mal.
+	return maxf(1.0, amount) if skill.power_ratio > 0.0 and skill.shape == SkillData.Shape.TARGET else amount
+
+
+## Combien de fois un ennemi répète son attaque, selon ses PA. Toujours au moins une.
+func attacks_per_turn(index: int, skill: SkillData) -> int:
 	var entity: CombatEntity = entities[index]
-	var cost: int = entity.skill_stat(entity.intent, StatModifier.AP_COST)
+	var cost: int = entity.skill_stat(skill, StatModifier.AP_COST)
 	return 1 if cost == 0 else maxi(1, floori(float(entity.max_ap()) / cost))
 
 
-## Première moitié de la phase ennemie. Le tour du joueur s'achève : les auras agissent et ses états le blessent.
-## Puis chaque ennemi joue l'action annoncée et subit ses propres états, et enfin le terrain évolue.
-func resolve_intents() -> Array[CombatEvent]:
+## Le tour du joueur s'achève : son feu gagne le terrain autour de lui et ses états le blessent.
+## C'est tout ce qu'il peut prévoir à coup sûr : la suite dépend des ennemis.
+func end_player_turn() -> Array[CombatEvent]:
 	var events: Array[CombatEvent] = []
 	_enemy_phase = true
 	_forget(false)
-	_resolve_auras(events)
+	_ignite_around_auras(events)
 	_resolve_statuses(PLAYER, events)
+	return events
+
+
+## Chaque ennemi joue à son tour puis subit ses propres états. Ensuite le terrain évolue et les cadavres vieillissent.
+func play_enemies() -> Array[CombatEvent]:
+	var events: Array[CombatEvent] = end_player_turn()
+	# Un sbire relevé pendant la phase ne joue qu'à la suivante.
 	for i: int in range(1, entities.size()):
 		if not player().is_alive():
 			return events
-		if entities[i].is_alive() and entities[i].intent != null:
-			_resolve_intent(i, events)
-		entities[i].intent = null
+		if not entities[i].is_alive():
+			continue
+		entities[i].refill()
+		if not entities[i].skips_turn():
+			events.append_array(CombatAi.take_turn(self, i))
+		_resolve_auras(i, events)
 		_resolve_statuses(i, events)
 	_resolve_terrain(events)
+	_age_corpses(events)
 	return events
 
 
-func _resolve_intent(index: int, events: Array[CombatEvent]) -> void:
-	var entity: CombatEntity = entities[index]
-	var skill: SkillData = entity.intent
-	var repeats: int = intent_repeats(index)
-	if skill.pursues:
-		if is_hidden(PLAYER):
-			return
-		entity.refill()
-		events.append_array(CombatAi.approach(self, index, skill))
-		if not entity.is_alive() or not CombatAi.can_hit_player(self, index, skill, entity.intent_direction, entity.cell):
-			return
-	for _repeat: int in repeats:
-		if entity.is_alive() and player().is_alive():
-			events.append_array(_resolve_skill(index, skill, entity.intent_direction))
+## Le héros peut-il consommer ce cadavre d'ici ?
+func can_consume(cell: Vector2i) -> bool:
+	return corpses.has(cell) and not has_consumed and player().ap >= CONSUME_AP and grid.distance(player().cell, cell) <= CONSUME_REACH
 
 
-## Seconde moitié : les ennemis se placent et annoncent leur prochaine action.
-func plan_enemies() -> Array[CombatEvent]:
+## Reste-t-il un cadavre que le héros pourrait consommer ce tour-ci, quitte à s'en approcher ?
+func can_still_consume() -> bool:
+	if corpses.is_empty() or has_consumed or not player().is_alive() or player().ap < CONSUME_AP:
+		return false
+	return reachable_paths(PLAYER).keys().any(func(from: Vector2i) -> bool:
+		return corpses.keys().any(func(cell: Vector2i) -> bool: return grid.distance(from, cell) <= CONSUME_REACH))
+
+
+func consume(cell: Vector2i) -> Array[CombatEvent]:
+	if not can_consume(cell):
+		return []
+	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.CONSUME, corpses[cell].entity)
+	event.source = PLAYER
+	event.cells = [cell]
+	player().ap -= CONSUME_AP
+	has_consumed = true
+	corpses.erase(cell)
+	return [event]
+
+
+## Attaque d'un ennemi, déjà comptée par `attacks_per_turn`.
+func force_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[CombatEvent]:
+	return _resolve_skill(index, skill, direction)
+
+
+## Le charognard dévore le cadavre pour se soigner, le fossoyeur le relève en sbire.
+func use_corpse(index: int, cell: Vector2i) -> Array[CombatEvent]:
 	var events: Array[CombatEvent] = []
-	for i: int in entities.size():
-		if entities[i].is_alive() and not entities[i].is_player:
-			entities[i].refill()
-			events.append_array(CombatAi.plan(self, i))
+	var entity: CombatEntity = entities[index]
+	if not corpses.has(cell) or grid.distance(entity.cell, cell) > entity.data.corpse_reach:
+		return events
+	_reveal(index, events)
+	corpses.erase(cell)
+	match entity.data.corpse_use:
+		EntityData.CorpseUse.DEVOUR:
+			var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.DEVOUR, index)
+			event.cells = [cell]
+			event.amount = mini(entity.max_hp() - entity.hp, roundi(entity.max_hp() * entity.data.devour_heal / 100.0))
+			entity.hp += event.amount
+			events.append(event)
+		EntityData.CorpseUse.RAISE:
+			var risen: CombatEntity = CombatEntity.new(entity.data.raises, _nearest(cell, is_free), false, null, entity.extra_modifiers)
+			risen.grow(entity.growth.x, entity.growth.y)
+			risen.number = 1 + entities.filter(func(other: CombatEntity) -> bool: return other.data == risen.data).size()
+			entities.append(risen)
+			var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.RAISE, entities.size() - 1)
+			event.source = index
+			event.cells = [cell, risen.cell]
+			events.append(event)
 	return events
+
+
+## Case la plus proche qui convient. À distance égale, la première du board.
+func _nearest(from: Vector2i, suits: Callable) -> Vector2i:
+	var best: Vector2i = OFF_BOARD
+	for cell: Vector2i in grid.cells():
+		if suits.call(cell) and (best == OFF_BOARD or grid.distance(from, cell) < grid.distance(from, best)):
+			best = cell
+	return best
+
+
+func _leave_corpse(index: int, events: Array[CombatEvent]) -> void:
+	if entities[index].is_player or not entities[index].data.leaves_corpse:
+		return
+	var cell: Vector2i = _nearest(entities[index].cell, func(spot: Vector2i) -> bool: return is_ground(spot) and not corpses.has(spot))
+	if cell == OFF_BOARD:
+		return
+	corpses[cell] = Corpse.new(index, CORPSE_TURNS)
+	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.CORPSE, index)
+	event.cells = [cell]
+	events.append(event)
+
+
+func _remove_corpse(cell: Vector2i, source: int, events: Array[CombatEvent]) -> void:
+	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.CORPSE_GONE, corpses[cell].entity)
+	event.amount = entities[event.entity].experience()
+	event.source = source
+	event.cells = [cell]
+	corpses.erase(cell)
+	events.append(event)
+
+
+func _age_corpses(events: Array[CombatEvent]) -> void:
+	for cell: Vector2i in corpses.keys():
+		corpses[cell].turns -= 1
+		if corpses[cell].turns <= 0:
+			_remove_corpse(cell, -1, events)
 
 
 func start_next_turn() -> void:
@@ -312,10 +448,14 @@ func _resolve_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[
 		var target: int = entity_at(cell)
 		if target != -1 and (skill.hits_own_side or entities[target].is_player != attacker.is_player):
 			targets.append(target)
+	# Le joueur détruit un cadavre en frappant sa case, sauf si quelqu'un s'y tient.
+	var struck_corpses: Array[Vector2i] = []
+	if attacker.is_player:
+		struck_corpses = cast.cells.filter(func(cell: Vector2i) -> bool: return corpses.has(cell) and entity_at(cell) == -1)
 	# Les plus éloignés reculent d'abord, pour ne pas bloquer ceux de devant.
 	targets.reverse()
 	cast.skill = skill
-	cast.amount = targets.size() + obstacles.size()
+	cast.amount = targets.size() + obstacles.size() + struck_corpses.size()
 	var impacts: Dictionary[int, Vector2i] = {}
 	for target: int in targets:
 		impacts[target] = entities[target].cell
@@ -323,10 +463,11 @@ func _resolve_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[
 		if skill.consumes_burns:
 			_consume_burns(target, index, events)
 		var hits: int = 0
+		var damage: int = hit_damage(attacker, skill, entities[target])
 		var dealt: int = 0
 		for _hit: int in attacker.skill_stat(skill, StatModifier.HITS):
 			if entities[target].is_alive():
-				dealt += _damage(target, index, hit_damage(attacker, skill, entities[target]), CombatEvent.Cause.HIT, events)
+				dealt += _damage(target, index, damage, CombatEvent.Cause.HIT, events)
 				hits += 1
 		_apply_inflicted(target, index, skill, dealt, events)
 		_apply_affinity_statuses(target, index, hits, events)
@@ -335,12 +476,67 @@ func _resolve_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[
 			for target: int in targets:
 				_blast(impacts[target], index, affinity, _detonate(target, affinity), events)
 			_explode_steam(cast.cells, index, affinity, events)
+	_chain_lightning(index, skill, targets, impacts, events)
 	for target: int in targets:
 		if skill.push > 0 and entities[target].is_alive():
-			var away: Vector2i = direction if direction != Vector2i.ZERO else grid.direction_towards(attacker.cell, entities[target].cell)
+			var away: Vector2i = _push_direction(skill, direction, attacker.cell, entities[target].cell)
 			_push(target, index, skill, away, events)
+	_heal_attacker(index, targets.size(), events)
 	_strike_terrain(index, skill, direction, cast.cells, obstacles, events)
+	for cell: Vector2i in struck_corpses:
+		_remove_corpse(cell, index, events)
 	return events
+
+
+func _push_direction(skill: SkillData, aim: Vector2i, from: Vector2i, to: Vector2i) -> Vector2i:
+	return aim if skill.shape == SkillData.Shape.LINE else grid.direction_towards(from, to)
+
+
+## La foudre part de la dernière cible touchée et saute vers l'ennemi le plus proche qu'elle n'a pas encore frappé.
+func _chain_lightning(source: int, skill: SkillData, targets: Array[int], impacts: Dictionary[int, Vector2i],
+		events: Array[CombatEvent]) -> void:
+	var jumps: int = 0
+	var power: int = 0
+	for affinity: AffinityData in entities[source].affinities:
+		jumps += affinity.chain_jumps
+		power += affinity.power(entities[source].modifiers) if affinity.chain_jumps > 0 else 0
+	if jumps == 0 or targets.is_empty():
+		return
+	var from: Vector2i = impacts[targets[0]]
+	var struck: Array[int] = targets.duplicate()
+	for _jump: int in jumps:
+		var next: int = -1
+		for i: int in entities.size():
+			if i in struck or not entities[i].is_alive() or entities[i].is_player == entities[source].is_player:
+				continue
+			var gap: int = grid.distance(from, entities[i].cell)
+			if gap <= CHAIN_REACH and (next == -1 or gap < grid.distance(from, entities[next].cell)):
+				next = i
+		if next == -1:
+			return
+		var bolt: CombatEvent = CombatEvent.new(CombatEvent.Kind.BOLT, next)
+		bolt.source = source
+		bolt.cells = [from, entities[next].cell]
+		events.append(bolt)
+		from = entities[next].cell
+		struck.append(next)
+		_damage(next, source, power * mini(3, entities[source].skill_stat(skill, StatModifier.HITS)), CombatEvent.Cause.LIGHTNING, events)
+
+
+func _heal_attacker(index: int, targets: int, events: Array[CombatEvent]) -> void:
+	var entity: CombatEntity = entities[index]
+	if targets == 0 or not entity.is_alive():
+		return
+	var amount: int = entity.stat(StatModifier.HEAL_ON_HIT, 0)
+	for affinity: AffinityData in entity.affinities:
+		amount += mini(affinity.heal_max, affinity.heal_base + affinity.heal_per_target * targets)
+	amount = mini(amount, entity.max_hp() - entity.hp)
+	if amount <= 0:
+		return
+	entity.hp += amount
+	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.HEAL, index)
+	event.amount = amount
+	events.append(event)
 
 
 ## Ce que l'attaque fait aux cases : le feu enflamme, une lame dégage, un coup entame les rochers.
@@ -355,7 +551,7 @@ func _strike_terrain(index: int, skill: SkillData, direction: Vector2i, cells: A
 		if terrain.has(cell) and terrain[cell].cut_by != &"" and terrain[cell].cut_by in tags:
 			_change_terrain(cell, null, events)
 	for cell: Vector2i in obstacles:
-		var away: Vector2i = direction if direction != Vector2i.ZERO else grid.direction_towards(attacker.cell, cell)
+		var away: Vector2i = _push_direction(skill, direction, attacker.cell, cell)
 		for _hit: int in attacker.skill_stat(skill, StatModifier.HITS):
 			_strike_obstacle(cell, hit_damage(attacker, skill), index, events, away if &"bludgeoning" in tags else Vector2i.ZERO)
 
@@ -518,7 +714,7 @@ func _detonate(target: int, affinity: AffinityData) -> int:
 
 func _apply_affinity_statuses(target: int, source: int, hits: int, events: Array[CombatEvent]) -> void:
 	for affinity: AffinityData in entities[source].affinities:
-		if affinity.status == null or not entities[target].is_alive():
+		if affinity.status == null or not affinity.status_on_hit or not entities[target].is_alive():
 			continue
 		_add_status(target, source, affinity.status, hits * affinity.power(entities[source].modifiers), events)
 
@@ -531,14 +727,18 @@ func _apply_inflicted(target: int, source: int, skill: SkillData, dealt: int, ev
 
 
 func _add_status(target: int, source: int, status: StatusData, charges: int, events: Array[CombatEvent]) -> void:
-	if charges <= 0 or not entities[target].is_alive():
+	if charges <= 0 or not entities[target].is_alive() or (status.becomes != null and entities[target].statuses.has(status.becomes)):
 		return
 	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.STATUS, target)
 	event.source = source
 	event.status = status
 	event.amount = charges
-	entities[target].statuses[status] = entities[target].statuses.get(status, 0) + charges
+	var total: int = entities[target].statuses.get(status, 0) + charges
+	entities[target].statuses[status] = mini(total, status.max_charges) if status.max_charges > 0 else total
 	events.append(event)
+	if status.becomes_at > 0 and total >= status.becomes_at:
+		entities[target].set_charges(status, 0)
+		_add_status(target, source, status.becomes, 1, events)
 	if status.is_burn():
 		if not entities[target].on_fire and entities[target].burns() > status.ignites_above:
 			entities[target].on_fire = true
@@ -546,36 +746,24 @@ func _add_status(target: int, source: int, status: StatusData, charges: int, eve
 		_heat_ground(target, events)
 
 
-## Compte les tours passés près d'un porteur d'aura, et touche ceux qui s'y attardent.
-func _resolve_auras(events: Array[CombatEvent]) -> void:
-	for source: int in entities.size():
-		for affinity: AffinityData in entities[source].affinities:
-			if affinity.aura_radius == 0 or not entities[source].is_alive():
-				continue
-			if affinity.is_fire():
-				for cell: Vector2i in grid.neighbors(entities[source].cell):
-					_ignite(cell, events)
-			for i: int in entities.size():
-				if not entities[i].is_alive() or entities[i].is_player == entities[source].is_player:
-					continue
-				if grid.distance(entities[source].cell, entities[i].cell) > affinity.aura_radius:
-					entities[i].exposure = 0
-					continue
-				entities[i].exposure += 1
-				var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.EXPOSURE, i)
-				event.source = source
-				event.status = affinity.status
-				event.amount = entities[i].exposure
-				event.hidden = is_hidden(i)
-				events.append(event)
-				if entities[i].exposure >= affinity.aura_delay:
-					_add_status(i, source, affinity.status, affinity.power(entities[source].modifiers), events)
+func _ignite_around_auras(events: Array[CombatEvent]) -> void:
+	for affinity: AffinityData in player().affinities:
+		if affinity.aura_radius > 0 and affinity.is_fire():
+			for cell: Vector2i in grid.neighbors(player().cell):
+				_ignite(cell, events)
 
 
-## Touche tout le monde autour de l'impact, lanceur compris.
+## Un ennemi qui finit son tour près du héros subit ses auras.
+func _resolve_auras(index: int, events: Array[CombatEvent]) -> void:
+	for affinity: AffinityData in player().affinities:
+		if affinity.aura_radius > 0 and grid.distance(player().cell, entities[index].cell) <= affinity.aura_radius:
+			_add_status(index, PLAYER, affinity.status, affinity.power(player().modifiers), events)
+
+
+## Touche tout le monde autour de l'impact, lanceur compris sauf si l'affinité l'épargne.
 func _blast(center: Vector2i, source: int, affinity: AffinityData, bonus: int, events: Array[CombatEvent]) -> void:
 	var cells: Array[Vector2i] = grid.area(center, affinity.blast_radius)
-	_burst(cells, source, affinity.power(entities[source].modifiers) + bonus, events)
+	_burst(cells, source, affinity.power(entities[source].modifiers) + bonus, affinity, events)
 	_explode_steam(cells, source, affinity, events)
 
 
@@ -592,15 +780,15 @@ func _explode_steam(cells: Array[Vector2i], source: int, affinity: AffinityData,
 				cloud.append(neighbor)
 		next += 1
 	if not cloud.is_empty():
-		_burst(cloud, source, affinity.power(entities[source].modifiers), events)
+		_burst(cloud, source, affinity.power(entities[source].modifiers), affinity, events)
 
 
-func _burst(cells: Array[Vector2i], source: int, power: int, events: Array[CombatEvent]) -> void:
+func _burst(cells: Array[Vector2i], source: int, power: int, affinity: AffinityData, events: Array[CombatEvent]) -> void:
 	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.BLAST, source)
 	event.cells = cells.filter(is_ground)
 	events.append(event)
 	for i: int in entities.size():
-		if entities[i].is_alive() and entities[i].cell in event.cells:
+		if entities[i].is_alive() and entities[i].cell in event.cells and not (i == source and affinity.blast_spares_caster):
 			_damage(i, source, entities[i].stat(StatModifier.DAMAGE_TAKEN, power), CombatEvent.Cause.BLAST, events)
 	for cell: Vector2i in cells:
 		_strike_obstacle(cell, power, source, events)
@@ -629,6 +817,7 @@ func _damage(target: int, source: int, amount: int, cause: CombatEvent.Cause, ev
 	events.append(event)
 	if not entities[target].is_alive():
 		events.append(CombatEvent.new(CombatEvent.Kind.DEATH, target))
+		_leave_corpse(target, events)
 	return event.amount
 
 

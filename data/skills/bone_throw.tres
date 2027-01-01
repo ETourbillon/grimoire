@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Jet d'os"
+description = "Lance un os jusqu'à 3 cases."
+ap_cost = 3
+shape = 2
+reach = 3

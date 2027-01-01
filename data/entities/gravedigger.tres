@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="EntityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/entity_data.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/entities/gravedigger.svg" id="sprite"]
+[ext_resource type="Resource" path="res://data/weapons/spade.tres" id="weapon"]
+[ext_resource type="Resource" path="res://data/skills/bone_throw.tres" id="skill"]
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="skill_script"]
+[ext_resource type="Resource" path="res://data/entities/minion.tres" id="minion"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Fossoyeur"
+description = "Il relève en sbire tout cadavre à 4 cases de lui. Sinon, il te frappe."
+max_hp = 14
+max_ap = 3
+max_mp = 2
+weapon = ExtResource("weapon")
+skills = Array[ExtResource("skill_script")]([ExtResource("skill")])
+experience = 4
+family = &"reach"
+corpse_use = 2
+corpse_reach = 4
+raises = ExtResource("minion")
+color = Color(0.45, 0.46, 0.7, 1)
+sprite = ExtResource("sprite")
+sprite_height = 62.0

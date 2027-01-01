@@ -3,8 +3,8 @@
 [ext_resource type="Script" path="res://src/combat/combat_screen.gd" id="1"]
 [ext_resource type="Script" path="res://src/combat/board_view.gd" id="2"]
 [ext_resource type="PackedScene" path="res://src/ui/rotate_prompt.tscn" id="4"]
-[ext_resource type="Resource" path="res://data/encounters/build_trial.tres" id="3"]
-[ext_resource type="Resource" path="res://data/build_catalog.tres" id="5"]
+[ext_resource type="Resource" path="res://data/run.tres" id="3"]
+[ext_resource type="PackedScene" path="res://src/run/run_screen.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://src/build/build_screen.tscn" id="6"]
 [ext_resource type="Script" path="res://src/combat/turn_order_view.gd" id="7"]
 [ext_resource type="PackedScene" path="res://src/combat/map_panel.tscn" id="8"]
@@ -35,8 +35,7 @@ Button/styles/normal = SubResource("button")
 
 [node name="CombatScreen" type="Node2D"]
 script = ExtResource("1")
-encounter = ExtResource("3")
-catalog = ExtResource("5")
+run_data = ExtResource("3")
 settings = ExtResource("9")
 
 [node name="Board" type="Node2D" parent="."]
@@ -50,7 +49,7 @@ offset_top = 12.0
 offset_right = 14.0
 offset_bottom = 12.0
 theme_override_styles/normal = SubResource("backdrop")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 22
 
 [node name="Info" type="Label" parent="Ui"]
 anchor_left = 1.0
@@ -76,12 +75,12 @@ offset_bottom = 68.0
 grow_horizontal = 2
 theme_override_constants/separation = 8
 
-[node name="ChangeBuild" type="Button" parent="Ui/Menu"]
+[node name="Tree" type="Button" parent="Ui/Menu"]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 theme_override_font_sizes/font_size = 20
-text = "Build"
+text = "Arbre"
 
 [node name="ChangeMap" type="Button" parent="Ui/Menu"]
 layout_mode = 2
@@ -156,9 +155,9 @@ modulate = Color(1, 1, 1, 0.6)
 
 [node name="Log" type="ScrollContainer" parent="Ui"]
 offset_left = 14.0
-offset_top = 62.0
+offset_top = 92.0
 offset_right = 324.0
-offset_bottom = 264.0
+offset_bottom = 292.0
 theme_override_styles/panel = SubResource("backdrop")
 horizontal_scroll_mode = 0
 
@@ -171,65 +170,9 @@ bbcode_enabled = true
 fit_content = true
 scroll_active = false
 
-[node name="Result" type="ColorRect" parent="Ui"]
-visible = false
-anchor_right = 1.0
-anchor_bottom = 1.0
-color = Color(0.06, 0.05, 0.08, 0.86)
-
-[node name="Box" type="VBoxContainer" parent="Ui/Result"]
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -220.0
-offset_top = -200.0
-offset_right = 220.0
-offset_bottom = 200.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_constants/separation = 16
-alignment = 1
-
-[node name="Title" type="Label" parent="Ui/Result/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 40
-horizontal_alignment = 1
-
-[node name="Details" type="Label" parent="Ui/Result/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-horizontal_alignment = 1
-
-[node name="Retry" type="Button" parent="Ui/Result/Box"]
-custom_minimum_size = Vector2(0, 72)
-layout_mode = 2
-focus_mode = 0
-theme_override_font_sizes/font_size = 24
-text = "Rejouer ce combat"
-
-[node name="Build" type="Button" parent="Ui/Result/Box"]
-custom_minimum_size = Vector2(0, 72)
-layout_mode = 2
-focus_mode = 0
-theme_override_font_sizes/font_size = 24
-text = "Changer de build"
-
-[node name="Map" type="Button" parent="Ui/Result/Box"]
-custom_minimum_size = Vector2(0, 72)
-layout_mode = 2
-focus_mode = 0
-theme_override_font_sizes/font_size = 24
-text = "Régler la carte"
-
-[node name="New" type="Button" parent="Ui/Result/Box"]
-custom_minimum_size = Vector2(0, 72)
-layout_mode = 2
-focus_mode = 0
-theme_override_font_sizes/font_size = 24
-text = "Nouveau combat"
-
 [node name="MapPanel" parent="." instance=ExtResource("8")]
+
+[node name="RunScreen" parent="." instance=ExtResource("5")]
 
 [node name="BuildScreen" parent="." instance=ExtResource("6")]
 

@@ -9,13 +9,13 @@ ARPG roguelike tactique solo : tour par tour sur grille isométrique, builds à 
 
 ## Étape en cours
 
-Prototype, étape 2 « Le build » : trois armes avec leurs compétences, deux dévotions (foi et béatitude), leur mélange et la radiance, un arbre de 32 nœuds et 8 points, et une première version du terrain (herbes, rocher, eau, ronces). L'étape 1 « Le combat » est validée. On ne passe à la suivante que si celle-ci est fun. Assets basiques uniquement d'ici là.
+Prototype, essai de la boucle « Consommer ou grandir » : une run de 8 combats, une seule attaque portée par le bras du héros, des cadavres à consommer pour la faire muter ou à laisser pour l'expérience, un arbre à 4 dévotions (feu, foudre, froid, eau), des monstres qui agissent sans prévenir. Elle remplace les armes et l'arbre de l'étape 2. On ne passe à la suite que si elle est fun. Assets basiques uniquement d'ici là.
 
 ## Règles d'architecture
 
 - **Grille :** cases hexagonales, choisies après essai face aux carrées. Toute la géométrie passe par `HexGrid` (`src/grid/`) : aucun calcul de case ailleurs.
-- **Modificateurs :** un seul pipeline, un seul format pour l'arbre, les objets, les pouvoirs et l'environnement.
-- **Contenu en données :** compétences, armes, ennemis et réactions chimiques vivent dans des fichiers de données, pas dans le code.
+- **Modificateurs :** un seul pipeline, un seul format pour l'arbre, les mutations, les objets, les pouvoirs et l'environnement.
+- **Contenu en données :** compétences, mutations, ennemis et réactions chimiques vivent dans des fichiers de données, pas dans le code.
 - **Règles séparées de l'affichage :** les règles de jeu tournent sans scène, pour être testées et simulées.
 - **Hasard :** toujours un `RandomNumberGenerator` à graine transmis explicitement, jamais `randi()` ou `randf()`.
 - **Mobile d'abord :** jouable au doigt, en paysage uniquement (`RotatePrompt` couvre l'écran en portrait), rendu `gl_compatibility`. Les entrées de jeu sont des événements tactiles ; la souris les simule sur PC.
@@ -24,11 +24,14 @@ Prototype, étape 2 « Le build » : trois armes avec leurs compétences, deux d
 
 - `CombatState` porte toutes les règles, sans affichage ni hasard. Pour prévoir une action, la jouer sur une copie (`copy()`) : l'écran et les simulations font ainsi.
 - `seen_by_player()` donne le combat sans les ennemis cachés : tout ce que l'écran montre avant d'agir en vient, pour ne rien trahir.
-- Une compétence se vise par une direction depuis son lanceur, pas par une case : une attaque annoncée suit l'ennemi qu'on repousse.
-- Phase ennemie : les états du joueur le blessent, chaque ennemi joue l'attaque annoncée (autant de fois que ses PA le permettent, au moins une) puis subit ses propres états, et le terrain évolue. Ensuite chaque ennemi se place et annonce la suivante. Un poursuivant (`pursues`) court au moment de frapper.
+- Une compétence se vise par une direction depuis son lanceur, ou pour `Shape.TARGET` par l'écart vers une case à portée (`aims()`). Rien n'arrête une attaque `TARGET` en chemin.
+- Un monstre n'annonce rien : `CombatAi.take_turn` le fait agir dès qu'il en a l'occasion, une action par tour. Toucher un monstre montre les cases qu'il peut frapper (`threatened_cells`), jamais son intention. Apprendre à les connaître fait partie du jeu.
+- Une zone dangereuse est un détour pour un monstre, jamais un mur : sinon il attend sans fin.
+- Phase ennemie (`play_enemies`) : les états du joueur le blessent, puis chaque ennemi joue, subit les auras et ses propres états. Ensuite le terrain évolue et les cadavres vieillissent.
+- Un mort laisse un cadavre (`corpses`) pendant 3 tours. Disparu ou détruit, il donne son expérience ; consommé, dévoré ou relevé, elle est perdue. Le héros en consomme un par combat.
 - Toute action produit des `CombatEvent` : l'animation et le journal (`CombatLog`) n'ont pas d'autre source. Une nouvelle mécanique doit donc émettre les siens.
-- Visuels : un SVG par entité dans `assets/entities/`, tourné vers la droite, les pieds au bas de l'image. Provisoires : pour en remplacer un, écraser le fichier ou changer `sprite` dans l'entité.
-- Contenu : `data/` (compétences, armes, entités, rencontres, arbre, affinités, états), en `.tres` modifiables dans l'inspecteur. Après un réglage, relancer la simulation : le prudent doit gagner en perdant des PV, le fonceur doit parfois mourir, aucune compétence ne doit disparaître, et chaque build doit garder son rythme (la ferveur rapide et risquée, l'eau lente et sûre, la radiance près des ennemis).
+- Visuels : un SVG par entité dans `assets/entities/`, tourné vers la droite, les pieds au bas de l'image. Provisoires : pour en remplacer un, écraser le fichier ou changer `sprite` dans l'entité. Le bras du héros n'est pas une image : `ArmPainter` le trace d'après ses chiffres (`Arm`), sur le board comme dans les aperçus.
+- Contenu : `data/` (run, compétences, mutations, entités, rencontre, arbre, affinités, états), en `.tres` modifiables dans l'inspecteur. Après un réglage, relancer la simulation : consommer doit gagner souvent, ne jamais consommer doit rester possible mais plus dur, et aucun combat ne doit être « sans fin ».
 
 ## Terrain et brûlures
 
@@ -36,23 +39,30 @@ Prototype, étape 2 « Le build » : trois armes avec leurs compétences, deux d
 - Un terrain agit quand on y entre (`_enter`), case par case, qu'on marche ou qu'on soit poussé : tout déplacement passe par `_travel`.
 - Brûlures : infligées à la fin du tour de leur porteur, puis consommées. Au-delà de 5 (`StatusData.ignites_above`), il est « en feu » : la moitié seulement est consommée.
 - Caché (`is_hidden`) : petite entité dans les herbes, ou n'importe qui dans la vapeur. Attaquer ou être blessé révèle, jusqu'à la fin du tour ou au prochain déplacement.
-- La ferveur fait exploser les brûlures (au-delà de 5) et la vapeur. La radiance les consomme pour remplir l'Éclat (`AffinityData.skills`, `gauge_max`).
+- La ferveur fait exploser les brûlures (au-delà de 5) et la vapeur. La radiance brûle à chaque tour les ennemis proches. Consommer les brûlures et l'Éclat (`harvest`, `sunburst`) restent dans le moteur, en réserve pour les futures compétences.
 - Force des monstres : un pourcentage de `FightSettings`, qui devient des modificateurs de PV, dégâts, PA et PM.
+
+## Run
+
+- `RunState` (`src/run/`) porte toute la run sans affichage : rencontres, expérience, mutations, niveaux. Elle vit des événements du combat (`absorb`) et se rejoue avec la même graine. Ses règles sont dans `data/run.tres`.
+- `RunSave` garde la run entre deux combats, ressources désignées par leur chemin. Renommer un fichier de mutation ou de nœud rend les sauvegardes illisibles : le jeu en recommence alors une.
+- Un monstre durcit à chaque combat (`CombatEntity.grow`), en bonus fixes : des pourcentages s'additionneraient avec les autres au lieu de se multiplier.
+- `RunScreen` affiche ce que la run attend (rencontre, mutation, bilan), `CombatScreen` le combat.
 
 ## Build
 
-- `CharacterBuild` (`src/build/`) assemble une arme et des nœuds pris dans `data/build_catalog.tres`. Il ne fait qu'émettre des `StatModifier`, que `CombatEntity` ajoute à ceux de la créature.
-- L'arbre est un cercle : `angle` donne le secteur d'un nœud, `ring` son degré de spécialisation, `kind` sa forme. Un passage (`links`) se parcourt dans les deux sens et ne s'écrit que d'un côté ; `BuildCatalog.neighbors()` les lit. `TreeView` ne montre que des icônes (`assets/tree/`, provisoires), le détail s'affiche à côté.
-- Une arme porte son attaque de base et sa compétence secondaire (`WeaponData.skills`). `common_skills`, dans le catalogue, tient lieu des autres pièces d'équipement en attendant.
-- Un nœud vise une famille de capacités (`SkillData.FAMILIES` : mêlée, allonge, rafale, choc, tir) ou un tag d'arme, jamais une compétence précise.
-- Tout chiffre d'une entité ou d'une compétence se lit par `stat()` ou `skill_stat()`, jamais directement dans les données : l'arbre, l'arme et les états peuvent le modifier.
-- Une affinité (`data/affinities/`) s'éveille quand ses dévotions (`faith`, `beatitude`) atteignent un seuil, et transforme toutes les attaques. L'arbre ne l'annonce pas : seul le grimoire donne des indices. Un mélange remplace les éléments purs.
+- `CharacterBuild` (`src/build/`) réunit le niveau, les nœuds de l'arbre et les mutations du bras. Il ne fait qu'émettre des `StatModifier`, que `CombatEntity` ajoute à ceux de la créature.
+- L'attaque du héros (`data/skills/strike.tres`) partage sa puissance entre ses coups (`shares_power`). Portée, zone, coups et coût ne descendent jamais sous 1 : un malus impayable coûte de la puissance.
+- Une mutation (`data/mutations/`) appartient à une ou deux familles, celles des monstres qui la donnent. Elle change la forme du bras, jamais l'élément : n'importe quelle forme doit se jouer avec n'importe quel élément.
+- L'arbre ne porte que les dévotions et les stats. C'est un cercle : `angle` donne la branche d'un nœud, `ring` son anneau, `kind` sa forme. Un passage (`links`) se parcourt dans les deux sens et ne s'écrit que d'un côté ; `BuildCatalog.neighbors()` les lit. Un nœud pris ne se rend pas.
+- Tout chiffre d'une entité ou d'une compétence se lit par `stat()` ou `skill_stat()`, jamais directement dans les données : l'arbre, le bras et les états peuvent le modifier.
+- Une affinité (`data/affinities/`) s'éveille quand ses dévotions atteignent un seuil, et transforme toutes les attaques. La ferveur, mélange du feu et de l'eau, les remplace.
 - Un état (`data/statuses/`) se compte en charges et émet lui aussi des modificateurs.
-- Changer de build rejoue le même combat, pour comparer.
 
 ## Carte aléatoire
 
-- `FightSettings` règle un combat : taille du board, densité d'ennemis et de décor, force des monstres. Les densités sont des pourcentages de la rencontre (`EncounterData`), rapportés à la surface. Ses valeurs par défaut sont le combat de référence, celui des tests et des simulations ; `data/fight_settings.tres` donne les réglages au lancement du jeu.
+- `FightSettings` règle un combat : taille du board, densité d'ennemis et de décor, force des monstres. Les densités sont des pourcentages du groupe prévu par la run et de la rencontre (`EncounterData`), rapportés à la surface. Ses valeurs par défaut sont le combat de référence, celui des tests et des simulations ; `data/fight_settings.tres` donne les réglages au lancement du jeu.
+- Le bouton « Carte » relance le combat en cours depuis son début avec d'autres réglages.
 - `EncounterBuilder` tire la carte avec la graine et ces réglages. Tout réglage permis doit donner une carte jouable (`test_encounter.gd`).
 - `MapPanel` modifie les réglages à côté du board, redessiné à chaque changement.
 - Ordre du tour : le joueur, puis les ennemis dans l'ordre de `CombatState.entities`, tiré avec la carte. `TurnOrderView` l'affiche d'après ce que montre `BoardView` : un ennemi caché y reste un « ? ».
@@ -70,7 +80,7 @@ Prototype, étape 2 « Le build » : trois armes avec leurs compétences, deux d
 ```bash
 godot --headless --path . --import                                   # après un clone ou un nouveau class_name
 godot --headless --path . --script res://tests/run_tests.gd          # tests
-godot --headless --path . --script res://tools/simulate.gd -- 6 1 eau   # 6 combats simulés par build dont le nom contient « eau », à partir de la graine 1 (sans nom : tous, plusieurs minutes). Ensuite, dans l'ordre : force des monstres en %, taille, ennemis en %, décor en %
+godot --headless --path . --script res://tools/simulate.gd -- 6 1 toujours   # 6 runs simulées par façon de jouer dont le nom contient « toujours » (toujours, moitié, jamais × feu, froid, foudre, eau, corps), à partir de la graine 1. Environ 10 s par run : lancer plusieurs noms en parallèle. Ensuite, dans l'ordre : force des monstres en %, taille, ennemis en %, décor en %
 GODOT=godot tools/build_web.sh                                       # export web dans build/web
 ```
 

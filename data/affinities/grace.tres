@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AffinityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/affinity_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Grâce"
+description = "Une attaque qui touche te rend 1 PV, plus 1 par cible, jusqu'à 4."
+color = Color(0.6, 0.85, 1, 1)
+needs = Dictionary[StringName, int]({&"beatitude": 6})
+power_per_point = 0.5
+heal_base = 1
+heal_per_target = 1
+heal_max = 4

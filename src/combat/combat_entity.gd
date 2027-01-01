@@ -1,6 +1,11 @@
 class_name CombatEntity
 extends RefCounted
 
+const ELITE_EXPERIENCE: int = 3
+## En pourcentage de ceux d'un monstre ordinaire.
+const ELITE_HP: int = 170
+const ELITE_DAMAGE: int = 130
+
 var data: EntityData
 var cell: Vector2i
 var is_player: bool
@@ -11,8 +16,12 @@ var skills: Array[SkillData] = []
 var affinities: Array[AffinityData] = []
 ## Charges de chaque état en cours.
 var statuses: Dictionary[StatusData, int] = {}
-## Tours de suite finis dans une aura adverse.
-var exposure: int = 0
+## Forme de la zone de ses attaques, et tags que ses mutations leur donnent.
+var form: SkillData.Form = SkillData.Form.NONE
+var extra_tags: Array[StringName] = []
+var elite: bool = false
+## PV et dégâts gagnés au fil de la run, en pourcentage. Un sbire relevé les reçoit aussi.
+var growth: Vector2i = Vector2i(100, 100)
 ## En feu : ses brûlures durent plus longtemps, et enflamment ce qu'elle traverse.
 var on_fire: bool = false
 ## S'est trahie en attaquant ou en étant touchée : ni les herbes ni la vapeur ne la cachent plus ce tour-ci.
@@ -26,34 +35,61 @@ var number: int = 0
 var hp: int
 var ap: int
 var mp: int
-## Action annoncée pour la prochaine phase ennemie, ou null.
-var intent: SkillData = null
-var intent_direction: Vector2i = Vector2i.ZERO
+## Modificateurs venus des réglages du combat. Ceux qu'elle relève les reçoivent aussi.
+var extra_modifiers: Array[StatModifier] = []
 
 
-## Sans build, l'entité se bat avec l'arme et les compétences de ses données.
 func _init(entity_data: EntityData, start_cell: Vector2i, player_side: bool, build: CharacterBuild = null,
-		extra_modifiers: Array[StatModifier] = []) -> void:
+		settings_modifiers: Array[StatModifier] = []) -> void:
+	extra_modifiers = settings_modifiers
 	data = entity_data
 	cell = start_cell
 	is_player = player_side
-	weapon = build.weapon if build != null else data.weapon
-	modifiers = data.modifiers + (build.modifiers() if build != null else weapon.modifiers) + extra_modifiers
-	skills = build.skills() if build != null else data.skills
+	weapon = data.weapon
+	modifiers = data.modifiers + weapon.modifiers + extra_modifiers
+	skills = data.skills
 	if build != null:
-		affinities = build.affinities()
-		for affinity: AffinityData in affinities:
-			skills = skills + affinity.skills
+		apply_build(build)
 	hp = max_hp()
 	refill()
 
 
+## Prend en compte ce que le héros est devenu, même en plein combat. Ses PV suivent ses PV max.
+func apply_build(build: CharacterBuild) -> void:
+	var wounds: int = max_hp() - hp
+	modifiers = data.modifiers + weapon.modifiers + extra_modifiers + build.modifiers()
+	form = build.form
+	extra_tags = build.tags()
+	affinities = build.affinities()
+	skills = data.skills
+	for affinity: AffinityData in affinities:
+		skills = skills + affinity.skills
+	hp = maxi(1, max_hp() - wounds)
+
+
 func label() -> String:
-	return "%s %d" % [data.display_name, number] if number > 0 else data.display_name
+	var kind: String = data.display_name + (" d'élite" if elite else "")
+	return "%s %d" % [kind, number] if number > 0 else kind
 
 
-func sprite() -> Texture2D:
-	return weapon.wielder_sprite if weapon.wielder_sprite != null else data.sprite
+## Monstre endurci par la run. Des bonus fixes, pour que Trempé retire bien 1 dégât par charge.
+func grow(hp_percent: int, damage_percent: int) -> void:
+	growth = Vector2i(hp_percent, damage_percent)
+	if elite:
+		hp_percent = roundi(hp_percent * ELITE_HP / 100.0)
+		damage_percent = roundi(damage_percent * ELITE_DAMAGE / 100.0)
+	modifiers = modifiers.duplicate()
+	modifiers.append(StatModifier.flat(StatModifier.MAX_HP, roundi(data.max_hp * hp_percent / 100.0) - data.max_hp))
+	modifiers.append(StatModifier.flat(StatModifier.DAMAGE_DEALT, roundi(weapon.power * damage_percent / 100.0) - weapon.power))
+	hp = max_hp()
+
+
+func experience() -> int:
+	return data.experience * (ELITE_EXPERIENCE if elite else 1)
+
+
+func skips_turn() -> bool:
+	return statuses.keys().any(func(status: StatusData) -> bool: return status.skips_turn)
 
 
 func is_alive() -> bool:
@@ -121,11 +157,28 @@ func stat(stat_name: StringName, base: float, tags: Array[StringName] = []) -> i
 
 ## Valeur d'une propriété de compétence (coût, portée, coups…) entre les mains de cette entité.
 func skill_stat(skill: SkillData, stat_name: StringName) -> int:
-	return stat(stat_name, skill.get(stat_name), attack_tags(skill))
+	return maxi(_floor(skill, stat_name), stat(stat_name, skill.get(stat_name), attack_tags(skill)))
+
+
+## Une attaque qui se partage garde toujours 1 de portée, de zone, de coups et de coût.
+func _floor(skill: SkillData, stat_name: StringName) -> int:
+	return 1 if skill.shares_power and stat_name in [StatModifier.REACH, StatModifier.ZONE, StatModifier.HITS, StatModifier.AP_COST] else 0
+
+
+## Malus que ce plancher empêche de payer. Ils se paient en puissance.
+func unpaid_penalties(skill: SkillData) -> int:
+	var debt: float = 0.0
+	for stat_name: StringName in [StatModifier.REACH, StatModifier.ZONE, StatModifier.HITS]:
+		var total: float = skill.get(stat_name)
+		for modifier: StatModifier in active_modifiers():
+			if modifier.stat == stat_name and modifier.applies_to(attack_tags(skill)):
+				total += modifier.value
+		debt += maxf(0.0, 1.0 - total)
+	return roundi(debt)
 
 
 func attack_tags(skill: SkillData) -> Array[StringName]:
-	return weapon.tags + skill.tags
+	return weapon.tags + skill.tags + extra_tags
 
 
 func active_modifiers() -> Array[StatModifier]:
@@ -140,7 +193,7 @@ func active_modifiers() -> Array[StatModifier]:
 ## Les états qui blessent s'usent en blessant, les autres au début du tour.
 func decay_statuses() -> void:
 	for status: StatusData in statuses.keys():
-		if status.damage_per_charge == 0:
+		if status.damage_per_charge == 0 and not status.lasts:
 			set_charges(status, statuses[status] - status.decay if status.decay > 0 else 0)
 
 
@@ -150,7 +203,10 @@ func copy() -> CombatEntity:
 	other.modifiers = modifiers
 	other.affinities = affinities
 	other.skills = skills
-	other.exposure = exposure
+	other.form = form
+	other.extra_tags = extra_tags
+	other.elite = elite
+	other.growth = growth
 	other.on_fire = on_fire
 	other.revealed = revealed
 	other.ash_steps = ash_steps
@@ -160,6 +216,5 @@ func copy() -> CombatEntity:
 	other.hp = hp
 	other.ap = ap
 	other.mp = mp
-	other.intent = intent
-	other.intent_direction = intent_direction
+	other.extra_modifiers = extra_modifiers
 	return other

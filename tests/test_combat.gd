@@ -4,8 +4,9 @@ const HERO: EntityData = preload("res://data/entities/hero.tres")
 const PROWLER: EntityData = preload("res://data/entities/prowler.tres")
 const GOLEM: EntityData = preload("res://data/entities/golem.tres")
 const SPITTER: EntityData = preload("res://data/entities/spitter.tres")
+const IMPALER: EntityData = preload("res://data/entities/impaler.tres")
 const ROCK: TerrainData = preload("res://data/terrain/rock.tres")
-const ENCOUNTER: EncounterData = preload("res://data/encounters/build_trial.tres")
+const ENCOUNTER: EncounterData = preload("res://data/encounters/reference.tres")
 
 var _arena_mods: Array[StatModifier] = []
 
@@ -99,40 +100,41 @@ func test_piercing_line_stops_only_at_obstacles() -> void:
 	check_eq(enemies.map(func(enemy: CombatEntity) -> int: return enemy.hp), [40, 40, 50])
 
 
-func test_pushed_enemy_carries_its_announced_attack() -> void:
-	var state: CombatState = _arena(HERO, Vector2i(0, 0))
-	var spitter: CombatEntity = _add(state, SPITTER, Vector2i(3, 0))
-	var golem: CombatEntity = _add(state, GOLEM, Vector2i(0, 3))
-	spitter.intent = SPITTER.skills[0]
-	spitter.intent_direction = Vector2i.LEFT
-	spitter.cell = Vector2i(3, 3)
-	state.resolve_intents()
-	check_eq(state.player().hp, HERO.max_hp, "joueur épargné")
-	check_eq(golem.hp < GOLEM.max_hp, true, "golem touché")
-
-
-func test_prowler_chases_the_player_unless_blocked() -> void:
+func test_prowler_chases_the_player_and_bites_in_one_turn() -> void:
 	var state: CombatState = _arena(HERO, Vector2i(0, 0))
 	var prowler: CombatEntity = _add(state, PROWLER, Vector2i(4, 0))
-	state.plan_enemies()
 	var blocked: CombatState = state.copy()
 	for cell: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
 		blocked.set_terrain(cell, ROCK)
-	state.resolve_intents()
+	state.play_enemies()
 	check_eq(state.player().hp < HERO.max_hp, true, "mordu")
 	check_eq(state.grid.distance(prowler.cell, Vector2i.ZERO), 1, "au contact")
-	blocked.resolve_intents()
+	blocked.play_enemies()
 	check_eq(blocked.player().hp, HERO.max_hp, "bloqué")
 
 
-func test_spitter_keeps_its_distance_and_aims_at_the_player() -> void:
+func test_spitter_strikes_from_as_far_as_it_can() -> void:
 	var state: CombatState = _arena(HERO, Vector2i(3, 0))
 	var spitter: CombatEntity = _add(state, SPITTER, Vector2i(3, 2))
-	state.plan_enemies()
-	check_eq(state.grid.distance(spitter.cell, state.player().cell) >= 4, true, "distance")
-	check_eq(spitter.intent != null, true, "annonce")
-	state.resolve_intents()
-	check_eq(state.player().hp < HERO.max_hp, true, "touché s'il ne bouge pas")
+	state.play_enemies()
+	check_eq(state.grid.distance(spitter.cell, state.player().cell), 4, "distance")
+	check_eq(state.player().hp < HERO.max_hp, true, "touché")
+
+
+## Le joueur apprend la portée d'un monstre en l'étudiant : elle doit dire vrai.
+func test_threatened_cells_are_exactly_where_the_player_gets_hit() -> void:
+	for data: EntityData in [PROWLER, GOLEM, SPITTER, IMPALER]:
+		var state: CombatState = _arena(HERO, Vector2i(0, 7))
+		_add(state, data, Vector2i(4, 2))
+		state.set_terrain(Vector2i(4, 4), ROCK)
+		var threatened: Array[Vector2i] = CombatAi.threatened_cells(state, 1)
+		for cell: Vector2i in state.grid.cells():
+			if not state.is_free(cell):
+				continue
+			var trial: CombatState = state.copy()
+			trial.player().cell = cell
+			trial.play_enemies()
+			check_eq(trial.player().hp < HERO.max_hp, cell in threatened, "%s, case %s" % [data.display_name, cell])
 
 
 func test_preview_copy_leaves_the_fight_untouched() -> void:

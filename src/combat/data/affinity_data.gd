@@ -3,8 +3,7 @@ extends Resource
 ## Un élément éveillé par une dévotion, ou par plusieurs. Il transforme toutes les attaques de son porteur.
 
 @export var display_name: String = ""
-## Ce que le grimoire laisse lire avant l'éveil.
-@export_multiline var hint: String = ""
+## `%d` y est remplacé par la puissance.
 @export_multiline var description: String = ""
 @export var color: Color = Color.WHITE
 ## Points nécessaires dans chaque dévotion. Leur somme fixe la puissance.
@@ -14,13 +13,24 @@ extends Resource
 @export var replaces: Array[AffinityData] = []
 ## État posé par chaque coup, à raison d'une charge par point de puissance.
 @export var status: StatusData
-## Rayon de l'explosion autour de chaque cible touchée. 0 : aucune. Elle n'épargne pas le lanceur.
+## Faux : seule l'aura pose l'état.
+@export var status_on_hit: bool = true
+## Rayon de l'explosion autour de chaque cible touchée. 0 : aucune.
 @export var blast_radius: int = 0
-## Rayon de l'aura : qui y finit `aura_delay` tours de suite reçoit `status`. 0 : aucune.
+@export var blast_spares_caster: bool = false
+## Rayon de l'aura : qui y finit son tour reçoit `status`. 0 : aucune.
 @export var aura_radius: int = 0
-@export var aura_delay: int = 2
 ## Une cible touchée qui porte plus de brûlures que ce nombre les ajoute à l'explosion. 0 : jamais.
 @export var detonates_above: int = 0
+## Éclairs qui sautent de cible en cible. Chacun inflige la puissance, multipliée par le nombre de coups, 3 au plus.
+@export var chain_jumps: int = 0
+## Dégâts en plus, en pourcentage, sur une cible qui porte cet état.
+@export var shatters: StatusData
+@export var shatter_percent: int = 0
+## PV rendus par une attaque qui touche.
+@export var heal_base: int = 0
+@export var heal_per_target: int = 0
+@export var heal_max: int = 0
 ## Capacités offertes par l'affinité, et jauge qu'elles remplissent ou dépensent.
 @export var skills: Array[SkillData] = []
 @export var gauge_name: String = ""
@@ -41,7 +51,12 @@ func power(modifiers: Array[StatModifier]) -> int:
 	var points: float = 0.0
 	for stat: StringName in needs:
 		points += StatModifier.resolve(0, stat, modifiers, [])
-	return ceili(points * power_per_point)
+	# Un tiers de 3 points vaut 1, malgré les arrondis.
+	return ceili(points * power_per_point - 0.001)
+
+
+func text(modifiers: Array[StatModifier]) -> String:
+	return description.replace("%d", str(power(modifiers)))
 
 
 ## Affinités actives pour ces modificateurs, sans celles qui se fondent dans une autre.

@@ -14,11 +14,17 @@ const AP_COST: StringName = &"ap_cost"
 const MP_COST: StringName = &"mp_cost"
 const REACH: StringName = &"reach"
 const HITS: StringName = &"hits"
+## Étendue de la zone touchée, selon la forme de l'attaque.
+const ZONE: StringName = &"zone"
 const PUSH: StringName = &"push"
 const COLLISION_DAMAGE: StringName = &"collision_damage"
 ## Statistiques qui éveillent les affinités.
 const FAITH: StringName = &"faith"
 const BEATITUDE: StringName = &"beatitude"
+const SILENCE: StringName = &"silence"
+const REVELATION: StringName = &"revelation"
+## PV rendus par chaque attaque qui touche.
+const HEAL_ON_HIT: StringName = &"heal_on_hit"
 ## Part des dégâts de chaque coup, en pourcentage, ajoutée en charges de `status`.
 const INFLICT: StringName = &"inflict"
 
@@ -29,6 +35,19 @@ const INFLICT: StringName = &"inflict"
 @export var required_tags: Array[StringName] = []
 ## État posé, pour `INFLICT` seulement.
 @export var status: StatusData
+
+
+static func flat(target_stat: StringName, amount: float) -> StatModifier:
+	var result: StatModifier = StatModifier.new()
+	result.stat = target_stat
+	result.value = amount
+	return result
+
+
+static func percent(target_stat: StringName, amount: float) -> StatModifier:
+	var result: StatModifier = flat(target_stat, amount)
+	result.kind = Kind.PERCENT
+	return result
 
 
 func scaled(factor: float) -> StatModifier:

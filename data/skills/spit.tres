@@ -5,8 +5,7 @@
 [resource]
 script = ExtResource("script")
 display_name = "Crachat"
-description = "Touche la première entité sur une ligne de 5 cases, alliés compris."
+description = "Crache jusqu'à 4 cases."
 ap_cost = 3
-tags = Array[StringName]([&"projection"])
-reach = 5
-hits_own_side = true
+shape = 2
+reach = 4

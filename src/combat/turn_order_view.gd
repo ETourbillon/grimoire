@@ -106,7 +106,7 @@ func _draw_slot(slot: Rect2, index: int) -> void:
 	if concealed:
 		_draw_text(slot, "?", int(slot.size.y * 0.6), HORIZONTAL_ALIGNMENT_CENTER, slot.size.y * 0.7, COLOR_TITLE)
 	else:
-		var texture: Texture2D = entity.sprite()
+		var texture: Texture2D = entity.data.sprite
 		var fitted: Vector2 = texture.get_size() * (slot.size.x - 6.0) / maxf(texture.get_width(), texture.get_height())
 		draw_texture_rect(texture, Rect2(slot.get_center() - fitted / 2.0, fitted), false)
 		if entity.number > 0:

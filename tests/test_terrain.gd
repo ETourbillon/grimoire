@@ -5,7 +5,7 @@ const BURNING: StatusData = preload("res://data/statuses/burning.tres")
 const HERO: EntityData = preload("res://data/entities/hero.tres")
 const PROWLER: EntityData = preload("res://data/entities/prowler.tres")
 const SPITTER: EntityData = preload("res://data/entities/spitter.tres")
-const ENCOUNTER: EncounterData = preload("res://data/encounters/build_trial.tres")
+const ENCOUNTER: EncounterData = preload("res://data/encounters/reference.tres")
 const HARVEST: SkillData = preload("res://data/skills/harvest.tres")
 
 
@@ -104,7 +104,7 @@ func test_burns_hurt_once_unless_on_fire() -> void:
 	_burn(state, 2, 10)
 	var hp: Array = []
 	for _turn: int in 5:
-		state.resolve_intents()
+		state.play_enemies()
 		state.start_next_turn()
 		hp.append([singed.hp, blazing.hp])
 	check_eq(hp, [[45, 40], [45, 35], [45, 33], [45, 32], [45, 32]])
@@ -114,11 +114,10 @@ func test_burns_hurt_once_unless_on_fire() -> void:
 func test_enemy_burns_hurt_after_its_attack_and_player_burns_before() -> void:
 	var state: CombatState = _arena()
 	var enemy: CombatEntity = _add(state, Vector2i(3, 2))
-	enemy.intent = _skill({"ap_cost": 4})
-	enemy.intent_direction = Vector2i.LEFT
+	enemy.data.skills = [_skill({"ap_cost": 4})]
 	_burn(state, 0, 2)
 	_burn(state, 1, 50)
-	var victims: Array = state.resolve_intents().filter(func(event: CombatEvent) -> bool:
+	var victims: Array = state.play_enemies().filter(func(event: CombatEvent) -> bool:
 		return event.kind == CombatEvent.Kind.DAMAGE).map(func(event: CombatEvent) -> Array: return [event.entity, event.amount])
 	check_eq(victims, [[0, 2], [0, 10], [1, 50]])
 
@@ -155,9 +154,9 @@ func test_fire_burns_grass_spreads_and_leaves_ash() -> void:
 	state.use_skill(0, _skill({"power_ratio": 0.0}), Vector2i.RIGHT)
 	check_eq([enemy.burns(), enemy.on_fire], [10, true], "sur la case")
 	check_eq(state.terrain[Vector2i(4, 2)].hides_small, true, "pas encore gagnée")
-	state.resolve_intents()
+	state.play_enemies()
 	check_eq(state.is_hazard(Vector2i(4, 2)), true, "propagation")
-	state.resolve_intents()
+	state.play_enemies()
 	check_eq([state.terrain[Vector2i(3, 2)].tracks, state.is_hazard(Vector2i(4, 2))], [2, true], "cendre, puis la voisine")
 
 
@@ -183,7 +182,7 @@ func test_ash_leaves_tracks_on_two_cells() -> void:
 	check_eq(state.tracks.keys(), [Vector2i(5, 4), Vector2i(6, 4)])
 	state.start_next_turn()
 	check_eq(state.tracks.size(), 2, "visibles pendant le tour du joueur")
-	state.resolve_intents()
+	state.play_enemies()
 	check_eq(state.tracks.size(), 0, "effacées")
 
 
@@ -228,15 +227,12 @@ func test_steam_blinds_the_enemies_for_one_turn() -> void:
 	var state: CombatState = _arena(HERO)
 	state.entities.append(CombatEntity.new(PROWLER, Vector2i(3, 2), false))
 	state.entities.append(CombatEntity.new(SPITTER, Vector2i(6, 2), false))
-	state.plan_enemies()
-	state.entities[2].intent = null
 	state.set_terrain(Vector2i(2, 2), _water(1))
 	_burn(state, 0, 2)
 	check_eq(state.is_hidden(0), true, "dans la vapeur")
 	state.player().statuses.clear()
-	state.resolve_intents()
-	state.plan_enemies()
-	check_eq([state.player().hp, state.entities[2].intent], [HERO.max_hp, null], "ni mordu, ni visé")
+	state.play_enemies()
+	check_eq(state.player().hp, HERO.max_hp, "ni mordu, ni visé")
 	state.start_next_turn()
 	check_eq(state.is_hidden(0), false, "dissipée")
 
@@ -300,8 +296,8 @@ func test_monster_power_scales_everything_at_once() -> void:
 		var state: CombatState = EncounterBuilder.build(ENCOUNTER, rng, null, settings)
 		var index: int = state.entities.find_custom(func(entity: CombatEntity) -> bool: return entity.data == PROWLER)
 		var prowler: CombatEntity = state.entities[index]
-		return [prowler.max_hp(), state.hit_damage(prowler, prowler.skills[0]), prowler.max_mp(), state.intent_repeats(index), state.player().max_hp()])
-	check_eq(figures, [[11, 3, 2, 1, HERO.max_hp], [22, 6, 4, 1, HERO.max_hp], [44, 12, 8, 2, HERO.max_hp]])
+		return [prowler.max_hp(), state.hit_damage(prowler, prowler.skills[0]), prowler.max_mp(), state.attacks_per_turn(index, prowler.skills[0]), state.player().max_hp()])
+	check_eq(figures, [[9, 2, 2, 1, HERO.max_hp], [17, 4, 3, 1, HERO.max_hp], [34, 8, 6, 2, HERO.max_hp]])
 
 
 func test_preview_copy_shares_no_terrain() -> void:
@@ -309,3 +305,14 @@ func test_preview_copy_shares_no_terrain() -> void:
 	state.set_terrain(Vector2i(3, 2), _rock())
 	state.copy().use_skill(0, _skill(), Vector2i.RIGHT)
 	check_eq(state.gauges[Vector2i(3, 2)], 14)
+
+
+func test_boxed_in_monster_crosses_thorns_rather_than_wait() -> void:
+	var state: CombatState = _arena(HERO, Vector2i(0, 0))
+	var golem: CombatEntity = CombatEntity.new(load("res://data/entities/golem.tres"), Vector2i(6, 6), false)
+	state.entities.append(golem)
+	for cell: Vector2i in state.grid.neighbors(golem.cell):
+		state.set_terrain(cell, load("res://data/terrain/brambles.tres"))
+	for _turn: int in 2:
+		state.play_enemies()
+	check_eq(state.grid.distance(golem.cell, state.player().cell) < 5, true, "il avance")

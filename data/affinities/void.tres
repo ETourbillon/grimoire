@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AffinityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/affinity_data.gd" id="script"]
+[ext_resource type="Resource" path="res://data/statuses/frozen.tres" id="status"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Vide"
+description = "+50 % de dégâts sur un ennemi gelé."
+color = Color(0.8, 0.95, 1, 1)
+needs = Dictionary[StringName, int]({&"silence": 6})
+power_per_point = 0.5
+shatters = ExtResource("status")
+shatter_percent = 50

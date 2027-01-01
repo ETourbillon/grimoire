@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MutationData" format=3]
+
+[ext_resource type="Script" path="res://src/build/data/mutation_data.gd" id="script"]
+[ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
+
+[sub_resource type="Resource" id="mod_0"]
+script = ExtResource("modifier_script")
+stat = &"zone"
+value = 2.0
+
+[sub_resource type="Resource" id="mod_1"]
+script = ExtResource("modifier_script")
+stat = &"hits"
+value = -1.0
+
+[resource]
+script = ExtResource("script")
+display_name = "Longue épine"
+description = "+2 zone\n−1 coup"
+rank = 1
+families = Array[StringName]([&"drill"])
+modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1")])

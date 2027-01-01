@@ -6,6 +6,7 @@ extends Control
 signal node_tapped(node: TreeNodeData)
 signal void_tapped
 
+const START: Texture2D = preload("res://assets/entities/hero.svg")
 const COLOR_TAKEN: Color = Color("c9a45c")
 const COLOR_OPEN: Color = Color("4a3d66")
 const COLOR_CLOSED: Color = Color("241d2f")
@@ -14,7 +15,7 @@ const COLOR_RING: Color = Color("2a2236")
 const COLOR_SELECTED: Color = Color("f4ecff")
 const COLOR_INK: Color = Color("16121b")
 ## Distance au centre de chaque anneau, en part du rayon de l'arbre.
-const RINGS: Array[float] = [0.34, 0.56, 0.77, 1.0]
+const RINGS: Array[float] = [0.24, 0.42, 0.61, 0.82, 1.0]
 const MARGIN: float = 34.0
 const CENTER_RADIUS: float = 30.0
 const MAX_ZOOM: float = 1.8
@@ -184,21 +185,21 @@ func _draw_start() -> void:
 	var radius: float = CENTER_RADIUS * _zoom
 	draw_circle(_center(), radius, COLOR_INK, true, -1.0, true)
 	draw_circle(_center(), radius, COLOR_TAKEN, false, 3.0, true)
-	_draw_icon(_build.weapon.wielder_sprite, _center(), radius * 1.35, Color.WHITE)
+	_draw_icon(START, _center(), radius * 1.35, Color.WHITE)
 
 
 func _draw_node(node: TreeNodeData) -> void:
 	var taken: bool = node in _build.nodes
-	var open: bool = taken or _build.can_take(node)
+	var open: bool = taken or _build.is_reached(node)
 	var center: Vector2 = node_position(node)
 	var radius: float = _radius(node)
 	if node == selected:
 		_draw_shape(node, center, radius + 8.0, COLOR_SELECTED)
 		_draw_shape(node, center, radius + 4.0, COLOR_INK)
-	_draw_shape(node, center, radius, COLOR_SELECTED if node in route else COLOR_TAKEN if open else COLOR_LINK)
-	_draw_shape(node, center, radius - 3.0, COLOR_TAKEN if taken else COLOR_OPEN if open else COLOR_CLOSED)
+	_draw_shape(node, center, radius, COLOR_SELECTED if node in route else node.color if open else node.color.darkened(0.45))
+	_draw_shape(node, center, radius - 3.0, node.color if taken else COLOR_OPEN if open else COLOR_CLOSED)
 	var ink: Color = COLOR_INK if taken else Color.WHITE
-	ink.a = 1.0 if _build.is_useful(node) and (open or node in route) else 0.45
+	ink.a = 1.0 if open or node in route else 0.6
 	_draw_icon(node.icon, center, radius * 1.25, ink)
 
 
@@ -220,7 +221,7 @@ func _draw_icon(icon: Texture2D, center: Vector2, side: float, color: Color) -> 
 		draw_texture_rect(icon, Rect2(center - Vector2.ONE * side / 2.0, Vector2.ONE * side), false, color)
 
 
-## Un titre par secteur, dans les coins que le cercle laisse libres. Zoomé, il n'y a plus de coin libre.
+## Un titre par dévotion, au bout de sa branche. Zoomé, il sortirait de l'écran.
 func _draw_titles() -> void:
 	if _zoom > 1.0:
 		return
@@ -229,8 +230,16 @@ func _draw_titles() -> void:
 	for i: int in _build.catalog.branches.size():
 		var title: String = _build.catalog.branches[i]
 		var width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE).x
-		var side: Vector2 = Vector2.from_angle(deg_to_rad(_build.catalog.branch_angle(i))).sign()
-		draw_string(font, size / 2.0 + Vector2(
-			-half if side.x < 0.0 else half - width,
-			font.get_ascent(TITLE_SIZE) - half if side.y < 0.0 else half - font.get_descent(TITLE_SIZE)),
-			title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE)
+		var side: Vector2 = Vector2.from_angle(deg_to_rad(_build.catalog.branch_angle(i))).round()
+		# En haut et en bas, à côté du dernier nœud. Sur les côtés, au-dessus de lui.
+		var at: Vector2 = Vector2(MARGIN + 8.0, half * side.y - TITLE_SIZE * 0.8 * side.y + TITLE_SIZE * 0.35)
+		if side.x != 0.0:
+			at = Vector2(half * side.x - (width if side.x > 0.0 else 0.0), -MARGIN - 6.0)
+		draw_string(font, size / 2.0 + at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE, _branch_color(i))
+
+
+func _branch_color(index: int) -> Color:
+	for node: TreeNodeData in _build.catalog.nodes:
+		if node.is_root and is_zero_approx(angle_difference(deg_to_rad(node.angle), deg_to_rad(_build.catalog.branch_angle(index)))):
+			return node.color.lightened(0.2)
+	return Color.WHITE
