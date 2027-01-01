@@ -26,14 +26,14 @@ var number: int = 0
 var hp: int
 var ap: int
 var mp: int
-## Action annoncée pour la prochaine phase ennemie, ou null.
-var intent: SkillData = null
-var intent_direction: Vector2i = Vector2i.ZERO
+## Modificateurs venus des réglages du combat. Ceux qu'elle relève les reçoivent aussi.
+var extra_modifiers: Array[StatModifier] = []
 
 
 ## Sans build, l'entité se bat avec l'arme et les compétences de ses données.
 func _init(entity_data: EntityData, start_cell: Vector2i, player_side: bool, build: CharacterBuild = null,
-		extra_modifiers: Array[StatModifier] = []) -> void:
+		settings_modifiers: Array[StatModifier] = []) -> void:
+	extra_modifiers = settings_modifiers
 	data = entity_data
 	cell = start_cell
 	is_player = player_side
@@ -160,6 +160,5 @@ func copy() -> CombatEntity:
 	other.hp = hp
 	other.ap = ap
 	other.mp = mp
-	other.intent = intent
-	other.intent_direction = intent_direction
+	other.extra_modifiers = extra_modifiers
 	return other

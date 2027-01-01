@@ -186,14 +186,14 @@ func test_aura_burns_only_those_who_linger() -> void:
 	affinity.aura_delay = 2
 	var state: CombatState = _duel(_fighter([affinity], [_modifier(StatModifier.FAITH, 2)]), [Vector2i(4, 2), Vector2i(7, 2)])
 	var near: CombatEntity = state.entities[1]
-	state.resolve_intents()
+	state.play_enemies()
 	check_eq([near.exposure, near.hp], [1, 50], "un tour ne suffit pas")
 	state.start_next_turn()
 	check_eq(state.copy().entities[1].exposure, 1, "copie")
-	state.resolve_intents()
+	state.play_enemies()
 	check_eq([near.hp, state.entities[2].hp], [48, 50], "le second tour embrase")
 	near.cell = Vector2i(7, 6)
-	state.resolve_intents()
+	state.play_enemies()
 	check_eq(near.exposure, 0, "s'éloigner remet à zéro")
 
 
@@ -212,10 +212,10 @@ func test_burning_ignores_armor_and_fades() -> void:
 	enemy.modifiers = [_modifier(StatModifier.DAMAGE_TAKEN, -10)]
 	state.use_skill(0, _skill({"hits": 2}), Vector2i.RIGHT)
 	check_eq(enemy.hp, 50, "coups arrêtés")
-	state.resolve_intents()
+	state.play_enemies()
 	check_eq(enemy.hp, 46, "brûlure")
 	state.start_next_turn()
-	state.resolve_intents()
+	state.play_enemies()
 	check_eq(enemy.hp, 43, "brûlure affaiblie")
 
 

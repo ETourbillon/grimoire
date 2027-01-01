@@ -193,7 +193,8 @@ func _aim(cell: Vector2i) -> void:
 			continue
 		# Viser un terrain est permis : un ennemi peut s'y cacher, et le terrain lui-même réagit.
 		if not cells.any(func(hit: Vector2i) -> bool:
-			return _seen.entity_at(hit) != -1 or _seen.terrain.has(hit) or _seen.steam.has(hit)):
+			return _seen.entity_at(hit) != -1 or _seen.terrain.has(hit) or _seen.steam.has(hit) \
+				or _seen.corpses.has(hit)):
 			_pending_cell = NO_CELL
 			_refresh()
 			return
@@ -215,10 +216,8 @@ func _on_end_turn_pressed() -> void:
 	_board.clear_overlays()
 	_enemy_phase = true
 	_board.follow_entity(CombatState.PLAYER)
-	var attacks: Array[CombatEvent] = _state.resolve_intents()
-	await _board.play(attacks)
+	await _board.play(_state.play_enemies())
 	if _state.outcome() == CombatState.Outcome.ONGOING:
-		await _board.play(_state.plan_enemies())
 		_state.start_next_turn()
 		_order.active = CombatState.PLAYER
 		_log.start_turn(_state.turn)
@@ -387,20 +386,19 @@ func _refresh_board(preview: CombatState, events: Array[CombatEvent]) -> void:
 		_board.predicted_statuses[i] = after.statuses.duplicate()
 		if after.is_alive() and after.cell != before.cell:
 			_board.predicted_cells[i] = after.cell
-		# Un poursuivant n'a pas de zone : il frappera là où sera le joueur.
-		if after.is_alive() and after.intent != null and not after.intent.pursues:
-			for _repeat: int in preview.intent_repeats(i):
-				_board.danger.append_array(preview.affected_cells(i, after.intent, after.intent_direction, after.cell))
+	if _inspected > CombatState.PLAYER:
+		_board.danger = CombatAi.threatened_cells(_seen, _inspected)
 
 
 func _refresh_forecast(preview: CombatState, events: Array[CombatEvent]) -> void:
-	var enemy_phase: Array[CombatEvent] = preview.resolve_intents()
+	# Les ennemis n'annoncent rien : on ne prévoit que les auras et les états.
+	var turn_end: Array[CombatEvent] = preview.end_player_turn()
 	# Les états reçus d'ici la fin du tour s'ajoutent à ceux que montre le board.
-	for event: CombatEvent in enemy_phase:
+	for event: CombatEvent in turn_end:
 		if event.kind == CombatEvent.Kind.STATUS:
 			var statuses: Dictionary = _board.predicted_statuses[event.entity]
 			statuses[event.status] = statuses.get(event.status, 0) + event.amount
-	events.append_array(enemy_phase)
+	events.append_array(turn_end)
 	var by_source: Dictionary[String, int] = {}
 	var total: int = 0
 	for event: CombatEvent in events:
@@ -410,17 +408,18 @@ func _refresh_forecast(preview: CombatState, events: Array[CombatEvent]) -> void
 	if preview.outcome() == CombatState.Outcome.VICTORY and _state.hidden_enemies() == 0:
 		_forecast.text = "Victoire !"
 	elif total == 0:
-		_forecast.text = "Aucun dégât prévu"
+		_forecast.text = ""
 	else:
 		var parts: PackedStringArray = []
 		for source: String in by_source:
 			parts.append("%s %d" % [source, by_source[source]])
-		_forecast.text = "%s-%d PV d'ici la fin du tour\n%s" % [
+		_forecast.text = "%s-%d PV avant le tour des ennemis\n%s" % [
 			"" if preview.player().is_alive() else "MORTEL : ", total, ", ".join(parts)]
 	var hidden: int = _state.hidden_enemies()
 	if hidden > 0:
-		_forecast.text += "\nSans compter %d ennemi%s" % [hidden, "s cachés" if hidden > 1 else " caché"]
+		_forecast.text += "%s%d ennemi%s" % ["" if _forecast.text.is_empty() else "\n", hidden, "s cachés" if hidden > 1 else " caché"]
 	_forecast.modulate = BoardView.COLOR_LOSS if total > 0 else Color.WHITE
+	_forecast.visible = not _forecast.text.is_empty()
 
 
 func _refresh_info() -> void:
@@ -437,10 +436,11 @@ func _refresh_info() -> void:
 			"Touche une cible." if _pending_cell == NO_CELL else "Touche encore pour confirmer."]
 	elif _inspected > CombatState.PLAYER:
 		var enemy: CombatEntity = _state.entities[_inspected]
-		var plan: String = "Ne prépare rien."
-		if enemy.intent != null:
-			plan = "Prépare : %s. %s" % [enemy.intent.display_name, enemy.intent.description]
-		var lines: PackedStringArray = [enemy.label(), enemy.data.description, plan]
+		var lines: PackedStringArray = [enemy.label(), enemy.data.description]
+		for skill: SkillData in enemy.data.skills:
+			var times: int = _state.attacks_per_turn(_inspected, skill)
+			lines.append("%s, %d dégâts%s : %s" % [skill.display_name, _state.hit_damage(enemy, skill, _state.player()),
+				" × %d" % times if times > 1 else "", skill.description])
 		for status: StatusData in enemy.statuses:
 			lines.append("%s %d : %s" % [status.display_name, enemy.statuses[status], status.description])
 		_info.text = "\n".join(lines)
@@ -462,6 +462,10 @@ func _terrain_text(cell: Vector2i) -> String:
 		lines.append("%s : %s\n" % [name_text, ground.description])
 	if _state.steam.has(cell):
 		lines.append("Vapeur : qui s'y trouve est invisible. Attaquer ou être blessé révèle.\n")
+	if _state.corpses.has(cell):
+		var corpse: Corpse = _state.corpses[cell]
+		lines.append("Cadavre de %s, encore %d tour%s : certains monstres s'en servent. Frappe sa case pour le détruire.\n" % [
+			_state.entities[corpse.entity].label(), corpse.turns, "s" if corpse.turns > 1 else ""])
 	return "".join(lines)
 
 

@@ -6,6 +6,8 @@ enum Outcome { ONGOING, VICTORY, DEFEAT }
 
 const PLAYER: int = 0
 const OFF_BOARD: Vector2i = Vector2i(-99, -99)
+## Fins de tour pendant lesquelles un cadavre reste sur le board.
+const CORPSE_TURNS: int = 3
 
 var grid: HexGrid
 ## Au plus un terrain par case, et sa réserve (voir `TerrainData.gauge`).
@@ -15,7 +17,9 @@ var gauges: Dictionary[Vector2i, int] = {}
 var steam: Dictionary[Vector2i, int] = {}
 ## Traces de cendre. Vrai si ce sont celles du joueur.
 var tracks: Dictionary[Vector2i, bool] = {}
-## Le joueur est toujours en premier. Les morts restent dans la liste.
+## Au plus un cadavre par case.
+var corpses: Dictionary[Vector2i, Corpse] = {}
+## Le joueur est toujours en premier. Les morts restent dans la liste, et un sbire relevé s'ajoute à la fin.
 var entities: Array[CombatEntity] = []
 var turn: int = 1
 ## Entre la fin du tour du joueur et le début du suivant.
@@ -29,6 +33,8 @@ func copy() -> CombatState:
 	other.gauges = gauges.duplicate()
 	other.steam = steam.duplicate()
 	other.tracks = tracks.duplicate()
+	for cell: Vector2i in corpses:
+		other.corpses[cell] = corpses[cell].copy()
 	other._enemy_phase = _enemy_phase
 	other.turn = turn
 	for entity: CombatEntity in entities:
@@ -224,56 +230,106 @@ func hit_damage(attacker: CombatEntity, skill: SkillData, target: CombatEntity =
 	return roundi(amount)
 
 
-## Combien de fois un ennemi répète l'action annoncée, selon ses PA. Toujours au moins une.
-func intent_repeats(index: int) -> int:
+## Combien de fois un ennemi répète son attaque, selon ses PA. Toujours au moins une.
+func attacks_per_turn(index: int, skill: SkillData) -> int:
 	var entity: CombatEntity = entities[index]
-	var cost: int = entity.skill_stat(entity.intent, StatModifier.AP_COST)
+	var cost: int = entity.skill_stat(skill, StatModifier.AP_COST)
 	return 1 if cost == 0 else maxi(1, floori(float(entity.max_ap()) / cost))
 
 
-## Première moitié de la phase ennemie. Le tour du joueur s'achève : les auras agissent et ses états le blessent.
-## Puis chaque ennemi joue l'action annoncée et subit ses propres états, et enfin le terrain évolue.
-func resolve_intents() -> Array[CombatEvent]:
+## Le tour du joueur s'achève : les auras agissent et ses états le blessent.
+## C'est tout ce qu'il peut prévoir à coup sûr : la suite dépend des ennemis.
+func end_player_turn() -> Array[CombatEvent]:
 	var events: Array[CombatEvent] = []
 	_enemy_phase = true
 	_forget(false)
 	_resolve_auras(events)
 	_resolve_statuses(PLAYER, events)
+	return events
+
+
+## Chaque ennemi joue à son tour puis subit ses propres états. Ensuite le terrain évolue et les cadavres vieillissent.
+func play_enemies() -> Array[CombatEvent]:
+	var events: Array[CombatEvent] = end_player_turn()
+	# Un sbire relevé pendant la phase ne joue qu'à la suivante.
 	for i: int in range(1, entities.size()):
 		if not player().is_alive():
 			return events
-		if entities[i].is_alive() and entities[i].intent != null:
-			_resolve_intent(i, events)
-		entities[i].intent = null
+		if not entities[i].is_alive():
+			continue
+		entities[i].refill()
+		events.append_array(CombatAi.take_turn(self, i))
 		_resolve_statuses(i, events)
 	_resolve_terrain(events)
+	_age_corpses(events)
 	return events
 
 
-func _resolve_intent(index: int, events: Array[CombatEvent]) -> void:
-	var entity: CombatEntity = entities[index]
-	var skill: SkillData = entity.intent
-	var repeats: int = intent_repeats(index)
-	if skill.pursues:
-		if is_hidden(PLAYER):
-			return
-		entity.refill()
-		events.append_array(CombatAi.approach(self, index, skill))
-		if not entity.is_alive() or not CombatAi.can_hit_player(self, index, skill, entity.intent_direction, entity.cell):
-			return
-	for _repeat: int in repeats:
-		if entity.is_alive() and player().is_alive():
-			events.append_array(_resolve_skill(index, skill, entity.intent_direction))
+## Attaque d'un ennemi, déjà comptée par `attacks_per_turn`.
+func force_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[CombatEvent]:
+	return _resolve_skill(index, skill, direction)
 
 
-## Seconde moitié : les ennemis se placent et annoncent leur prochaine action.
-func plan_enemies() -> Array[CombatEvent]:
+## Le charognard dévore le cadavre pour se soigner, le fossoyeur le relève en sbire.
+func use_corpse(index: int, cell: Vector2i) -> Array[CombatEvent]:
 	var events: Array[CombatEvent] = []
-	for i: int in entities.size():
-		if entities[i].is_alive() and not entities[i].is_player:
-			entities[i].refill()
-			events.append_array(CombatAi.plan(self, i))
+	var entity: CombatEntity = entities[index]
+	if not corpses.has(cell) or grid.distance(entity.cell, cell) > entity.data.corpse_reach:
+		return events
+	_reveal(index, events)
+	corpses.erase(cell)
+	match entity.data.corpse_use:
+		EntityData.CorpseUse.DEVOUR:
+			var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.DEVOUR, index)
+			event.cells = [cell]
+			event.amount = mini(entity.max_hp() - entity.hp, roundi(entity.max_hp() * entity.data.devour_heal / 100.0))
+			entity.hp += event.amount
+			events.append(event)
+		EntityData.CorpseUse.RAISE:
+			var risen: CombatEntity = CombatEntity.new(entity.data.raises, _nearest(cell, is_free), false, null, entity.extra_modifiers)
+			risen.number = 1 + entities.filter(func(other: CombatEntity) -> bool: return other.data == risen.data).size()
+			entities.append(risen)
+			var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.RAISE, entities.size() - 1)
+			event.source = index
+			event.cells = [cell, risen.cell]
+			events.append(event)
 	return events
+
+
+## Case la plus proche qui convient. À distance égale, la première du board.
+func _nearest(from: Vector2i, suits: Callable) -> Vector2i:
+	var best: Vector2i = OFF_BOARD
+	for cell: Vector2i in grid.cells():
+		if suits.call(cell) and (best == OFF_BOARD or grid.distance(from, cell) < grid.distance(from, best)):
+			best = cell
+	return best
+
+
+func _leave_corpse(index: int, events: Array[CombatEvent]) -> void:
+	if entities[index].is_player or not entities[index].data.leaves_corpse:
+		return
+	var cell: Vector2i = _nearest(entities[index].cell, func(spot: Vector2i) -> bool: return is_ground(spot) and not corpses.has(spot))
+	if cell == OFF_BOARD:
+		return
+	corpses[cell] = Corpse.new(index, CORPSE_TURNS)
+	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.CORPSE, index)
+	event.cells = [cell]
+	events.append(event)
+
+
+func _remove_corpse(cell: Vector2i, source: int, events: Array[CombatEvent]) -> void:
+	var event: CombatEvent = CombatEvent.new(CombatEvent.Kind.CORPSE_GONE, corpses[cell].entity)
+	event.source = source
+	event.cells = [cell]
+	corpses.erase(cell)
+	events.append(event)
+
+
+func _age_corpses(events: Array[CombatEvent]) -> void:
+	for cell: Vector2i in corpses.keys():
+		corpses[cell].turns -= 1
+		if corpses[cell].turns <= 0:
+			_remove_corpse(cell, -1, events)
 
 
 func start_next_turn() -> void:
@@ -312,10 +368,14 @@ func _resolve_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[
 		var target: int = entity_at(cell)
 		if target != -1 and (skill.hits_own_side or entities[target].is_player != attacker.is_player):
 			targets.append(target)
+	# Le joueur détruit un cadavre en frappant sa case, sauf si quelqu'un s'y tient.
+	var struck_corpses: Array[Vector2i] = []
+	if attacker.is_player:
+		struck_corpses = cast.cells.filter(func(cell: Vector2i) -> bool: return corpses.has(cell) and entity_at(cell) == -1)
 	# Les plus éloignés reculent d'abord, pour ne pas bloquer ceux de devant.
 	targets.reverse()
 	cast.skill = skill
-	cast.amount = targets.size() + obstacles.size()
+	cast.amount = targets.size() + obstacles.size() + struck_corpses.size()
 	var impacts: Dictionary[int, Vector2i] = {}
 	for target: int in targets:
 		impacts[target] = entities[target].cell
@@ -340,6 +400,8 @@ func _resolve_skill(index: int, skill: SkillData, direction: Vector2i) -> Array[
 			var away: Vector2i = direction if direction != Vector2i.ZERO else grid.direction_towards(attacker.cell, entities[target].cell)
 			_push(target, index, skill, away, events)
 	_strike_terrain(index, skill, direction, cast.cells, obstacles, events)
+	for cell: Vector2i in struck_corpses:
+		_remove_corpse(cell, index, events)
 	return events
 
 
@@ -629,6 +691,7 @@ func _damage(target: int, source: int, amount: int, cause: CombatEvent.Cause, ev
 	events.append(event)
 	if not entities[target].is_alive():
 		events.append(CombatEvent.new(CombatEvent.Kind.DEATH, target))
+		_leave_corpse(target, events)
 	return event.amount
 
 

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Joue des combats avec deux joueurs automatiques, pour repérer un déséquilibre entre les builds.
-## Le prudent tient compte des attaques annoncées, le fonceur les ignore.
+## Le prudent connaît les monstres et prévoit leur tour, le fonceur ne s'en soucie pas.
 ## godot --headless --path . --script res://tools/simulate.gd -- [combats] [première graine] [build] [force des monstres, en %] [taille] [ennemis, en %] [décor, en %]
 
 const ENCOUNTER: EncounterData = preload("res://data/encounters/build_trial.tres")
@@ -69,10 +69,9 @@ func _run(label: String, caution: float, fights: int, first_seed: int, build: Ch
 				uses[skill] = uses.get(skill, 0) + 1
 			if state.outcome() != CombatState.Outcome.ONGOING:
 				break
-			state.resolve_intents()
+			state.play_enemies()
 			if state.outcome() != CombatState.Outcome.ONGOING:
 				break
-			state.plan_enemies()
 			state.start_next_turn()
 		turns += state.turn
 		if state.outcome() == CombatState.Outcome.ONGOING:
@@ -121,7 +120,7 @@ func _expand(node: Dictionary) -> Array[Dictionary]:
 
 func _score(state: CombatState, caution: float) -> float:
 	var after: CombatState = state.copy()
-	after.resolve_intents()
+	after.play_enemies()
 	var score: float = after.player().hp * caution
 	if not after.player().is_alive():
 		score -= 1000.0 * caution

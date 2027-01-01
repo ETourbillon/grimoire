@@ -5,8 +5,7 @@
 [resource]
 script = ExtResource("script")
 display_name = "Morsure"
-description = "Poursuit le joueur, puis le mord. S'éloigner ne suffit pas : il faut le tuer, le repousser ou lui barrer la route."
+description = "Mord une case voisine."
 ap_cost = 3
 tags = Array[StringName]([&"melee"])
 shape = 1
-pursues = true

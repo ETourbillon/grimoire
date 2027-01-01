@@ -4,7 +4,10 @@ extends RefCounted
 
 ## IGNITE : l'entité prend feu. TERRAIN : des cases changent. TERRAIN_HIT : un obstacle est entamé.
 ## STEAM : un nuage se forme. SHARDS : un rocher éclate. REVEAL : une entité cachée se montre.
-enum Kind { MOVE, PUSH, SKILL, DAMAGE, STATUS, BLAST, EXPOSURE, DEATH, IGNITE, TERRAIN, TERRAIN_HIT, STEAM, SHARDS, REVEAL }
+## CORPSE : un mort laisse un cadavre. CORPSE_GONE : il disparaît, ou `source` l'a détruit.
+## DEVOUR : l'entité le mange et regagne `amount` PV. RAISE : `source` en relève une nouvelle entité, sur la seconde case.
+enum Kind { MOVE, PUSH, SKILL, DAMAGE, STATUS, BLAST, EXPOSURE, DEATH, IGNITE, TERRAIN, TERRAIN_HIT, STEAM, SHARDS, REVEAL,
+	CORPSE, CORPSE_GONE, DEVOUR, RAISE }
 ## Origine d'un dégât.
 enum Cause { HIT, COLLISION, STATUS, BLAST, SHARDS, THORNS }
 

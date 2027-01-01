@@ -6,6 +6,8 @@
 [ext_resource type="Resource" path="res://data/entities/prowler.tres" id="prowler"]
 [ext_resource type="Resource" path="res://data/entities/golem.tres" id="golem"]
 [ext_resource type="Resource" path="res://data/entities/spitter.tres" id="spitter"]
+[ext_resource type="Resource" path="res://data/entities/scavenger.tres" id="scavenger"]
+[ext_resource type="Resource" path="res://data/entities/gravedigger.tres" id="gravedigger"]
 [ext_resource type="Script" path="res://src/combat/data/terrain_patch.gd" id="patch_script"]
 [ext_resource type="Resource" path="res://data/terrain/rock.tres" id="rock"]
 [ext_resource type="Resource" path="res://data/terrain/tall_grass.tres" id="tall_grass"]
@@ -44,4 +46,4 @@ size_spread = 1
 script = ExtResource("script")
 terrain = Array[ExtResource("patch_script")]([SubResource("rock_patch"), SubResource("tall_grass_patch"), SubResource("still_water_patch"), SubResource("brambles_patch")])
 player = ExtResource("hero")
-enemies = Array[ExtResource("entity_script")]([ExtResource("prowler"), ExtResource("prowler"), ExtResource("golem"), ExtResource("golem"), ExtResource("spitter"), ExtResource("spitter")])
+enemies = Array[ExtResource("entity_script")]([ExtResource("prowler"), ExtResource("prowler"), ExtResource("golem"), ExtResource("spitter"), ExtResource("scavenger"), ExtResource("gravedigger")])

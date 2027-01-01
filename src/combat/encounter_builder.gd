@@ -9,7 +9,6 @@ static func build(encounter: EncounterData, rng: RandomNumberGenerator, player_b
 	while true:
 		var state: CombatState = _try_build(encounter, rng, player_build, settings)
 		if state != null:
-			state.plan_enemies()
 			return state
 	return null
 

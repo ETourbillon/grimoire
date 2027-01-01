@@ -52,6 +52,13 @@ func add(event: CombatEvent, state: CombatState) -> void:
 			lines.append("  [color=%s]%s : -%d[/color]" % [COLOR_MUTED, event.terrain.display_name, event.amount])
 		CombatEvent.Kind.TERRAIN:
 			_add_terrain(event)
+		CombatEvent.Kind.CORPSE_GONE:
+			lines.append("  [color=%s]Le cadavre de %s %s[/color]" % [COLOR_MUTED, state.entities[event.entity].label(),
+				"disparaît" if event.source == -1 else "est détruit"])
+		CombatEvent.Kind.DEVOUR:
+			lines.append("%s [color=%s]dévore un cadavre[/color] et regagne %d PV" % [who, COLOR_LOSS, event.amount])
+		CombatEvent.Kind.RAISE:
+			lines.append("%s [color=%s]relève un cadavre[/color] : %s" % [_name(event.source, state), COLOR_LOSS, who])
 		CombatEvent.Kind.DEATH:
 			lines.append("  %s [color=%s]meurt[/color]" % [who, COLOR_LOSS])
 

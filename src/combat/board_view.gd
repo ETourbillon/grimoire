@@ -22,6 +22,8 @@ const WHOLE_MARGIN: Vector2 = Vector2(48, 80)
 
 const COLORS_GROUND: Array[Color] = [Color("2f2740"), Color("372e4b"), Color("292238")]
 const COLOR_EDGE: Color = Color("5b4d78")
+const CORPSE: Texture2D = preload("res://assets/terrain/corpse.svg")
+const COLOR_CORPSE: Color = Color("e8d9c0")
 const COLOR_STEAM: Color = Color(0.86, 0.9, 0.96, 0.5)
 const COLOR_TRACKS: Color = Color("d6d2e0")
 const COLOR_FLAME: Color = Color("ff7a2e")
@@ -45,7 +47,7 @@ var options: Array[Vector2i] = []
 var options_color: Color = COLOR_MOVE
 var selected: Array[Vector2i] = []
 var fallout: Array[Vector2i] = []
-## Cases que chaque attaque annoncée touchera. Une case peut y figurer plusieurs fois.
+## Cases que l'ennemi étudié peut frapper à son prochain tour.
 var danger: Array[Vector2i] = []
 ## Zone où s'attarder brûle les ennemis, et sa couleur.
 var aura: Array[Vector2i] = []
@@ -64,6 +66,8 @@ var _shown_hp: Array[int] = []
 var _shown_terrain: Dictionary[Vector2i, TerrainData] = {}
 var _shown_steam: Array[Vector2i] = []
 var _shown_hidden: Array[bool] = []
+## Tours qu'il reste à chaque cadavre affiché.
+var _shown_corpses: Dictionary[Vector2i, int] = {}
 var _flash: Array[Vector2i] = []
 var _flash_color: Color = COLOR_SELECTED
 var _font: Font = ThemeDB.fallback_font
@@ -96,6 +100,9 @@ func show_state(new_state: CombatState) -> void:
 func _sync() -> void:
 	_shown_terrain = state.terrain.duplicate()
 	_shown_steam = state.steam.keys()
+	_shown_corpses.clear()
+	for cell: Vector2i in state.corpses:
+		_shown_corpses[cell] = state.corpses[cell].turns
 	_shown_hidden.clear()
 	for i: int in state.entities.size():
 		_shown_hidden.append(not state.entities[i].is_player and state.is_hidden(i))
@@ -177,6 +184,27 @@ func play(events: Array[CombatEvent]) -> void:
 				await _pause(event, IMPACT_TIME)
 			CombatEvent.Kind.DEATH:
 				queue_redraw()
+			CombatEvent.Kind.CORPSE:
+				_shown_corpses[event.cells[0]] = CombatState.CORPSE_TURNS
+				queue_redraw()
+			CombatEvent.Kind.CORPSE_GONE:
+				_shown_corpses.erase(event.cells[0])
+				queue_redraw()
+			CombatEvent.Kind.DEVOUR:
+				_shown_corpses.erase(event.cells[0])
+				_shown_hp[event.entity] += event.amount
+				_spawn_text(_positions[event.entity], "+%d" % event.amount, COLOR_HP)
+				queue_redraw()
+				await _pause(event, IMPACT_TIME)
+			CombatEvent.Kind.RAISE:
+				_shown_corpses.erase(event.cells[0])
+				# L'état la contient déjà : l'affichage la découvre maintenant.
+				_positions.append(state.grid.cell_to_local(event.cells[1]))
+				_shown_hp.append(state.entities[event.entity].max_hp())
+				_shown_hidden.append(false)
+				_spawn_text(_positions[event.entity], "Relevé !", COLOR_LOSS)
+				queue_redraw()
+				await _pause(event, IMPACT_TIME)
 	_sync()
 
 
@@ -194,7 +222,7 @@ func _is_on_screen(point: Vector2) -> bool:
 
 ## Vrai tant que l'entité est debout à l'écran, même cachée.
 func stands(index: int) -> bool:
-	return _shown_hp[index] > 0
+	return index < _shown_hp.size() and _shown_hp[index] > 0
 
 
 ## Vrai si le joueur ne doit pas savoir qui est là.
@@ -229,6 +257,8 @@ func _draw() -> void:
 	for cell: Vector2i in _shown_terrain:
 		# Ce qui se dresse passe devant les pieds de l'entité, le reste dessous.
 		order.append({"y": state.grid.cell_to_local(cell).y + (1.0 if _shown_terrain[cell].stands else -1.0), "cell": cell})
+	for cell: Vector2i in _shown_corpses:
+		order.append({"y": state.grid.cell_to_local(cell).y - 0.5, "corpse": cell})
 	for i: int in state.entities.size():
 		if _is_shown(i):
 			order.append({"y": _positions[i].y, "entity": i})
@@ -236,6 +266,8 @@ func _draw() -> void:
 	for item: Dictionary in order:
 		if item.has("entity"):
 			_draw_token(item["entity"])
+		elif item.has("corpse"):
+			_draw_corpse(item["corpse"])
 		else:
 			_draw_terrain(item["cell"])
 	for cell: Vector2i in _shown_steam:
@@ -250,7 +282,7 @@ func _draw() -> void:
 
 
 func _is_shown(index: int) -> bool:
-	return _shown_hp[index] > 0 and not _shown_hidden[index]
+	return stands(index) and not _shown_hidden[index]
 
 
 func _draw_ground(cell: Vector2i) -> void:
@@ -273,7 +305,7 @@ func _draw_ground(cell: Vector2i) -> void:
 func _draw_overlays(cell: Vector2i, outline: PackedVector2Array) -> void:
 	if cell in aura:
 		draw_colored_polygon(outline, Color(aura_color, 0.16))
-	for _hit: int in danger.count(cell):
+	if cell in danger:
 		draw_colored_polygon(outline, COLOR_DANGER)
 	if cell in options:
 		draw_colored_polygon(outline, options_color)
@@ -291,6 +323,13 @@ func _draw_terrain(cell: Vector2i) -> void:
 		_draw_obstacle(cell, terrain)
 	elif terrain.sprite != null:
 		draw_texture(terrain.sprite, state.grid.cell_to_local(cell) - terrain.sprite.get_size() / 2.0)
+
+
+## Le cadavre et les tours qu'il lui reste.
+func _draw_corpse(cell: Vector2i) -> void:
+	var at: Vector2 = state.grid.cell_to_local(cell)
+	draw_texture(CORPSE, at - CORPSE.get_size() / 2.0)
+	_draw_text(at + Vector2(24, -6), str(_shown_corpses[cell]), COLOR_CORPSE, FONT_SIZE, 6)
 
 
 func _draw_obstacle(cell: Vector2i, terrain: TerrainData) -> void:
@@ -351,7 +390,7 @@ func _draw_hp(index: int) -> void:
 	_draw_text(bar.get_center() + Vector2(0, 6), label, Color.WHITE, FONT_SIZE - 2, 5)
 
 
-## Numéro de l'entité et dégâts annoncés, dans le dos pour laisser voir la tête.
+## Numéro de l'entité et ses états, dans le dos pour laisser voir la tête.
 func _draw_marks(index: int) -> void:
 	var entity: CombatEntity = state.entities[index]
 	var at: Vector2 = _positions[index]
@@ -372,13 +411,6 @@ func _draw_marks(index: int) -> void:
 		for i: int in entity.exposure:
 			draw_circle(at + Vector2(-9 + 18 * i, 32), 6, Color.BLACK, true, -1.0, true)
 			draw_circle(at + Vector2(-9 + 18 * i, 32), 4.5, aura_color, true, -1.0, true)
-	if entity.intent != null:
-		var badge: Vector2 = at + Vector2(32.0 * back, -24)
-		draw_circle(badge, 13, COLOR_LOSS.darkened(0.35), true, -1.0, true)
-		_draw_text(badge + Vector2(0, 7), str(state.hit_damage(entity, entity.intent, state.player())), Color.WHITE, FONT_SIZE - 1, 0)
-		var repeats: int = state.intent_repeats(index)
-		if repeats > 1:
-			_draw_text(badge + Vector2(0, -15), "×%d" % repeats, COLOR_LOSS.lightened(0.3), FONT_SIZE - 1, 6)
 
 
 func _draw_text(at: Vector2, text: String, color: Color, size: int, outline: int) -> void:

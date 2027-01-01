@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EntityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/entity_data.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/entities/minion.svg" id="sprite"]
+[ext_resource type="Resource" path="res://data/weapons/bones.tres" id="weapon"]
+[ext_resource type="Resource" path="res://data/skills/claw.tres" id="skill"]
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="skill_script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Sbire"
+description = "Fragile, il ne laisse pas de cadavre."
+max_hp = 12
+max_ap = 3
+max_mp = 3
+weapon = ExtResource("weapon")
+skills = Array[ExtResource("skill_script")]([ExtResource("skill")])
+small = true
+leaves_corpse = false
+preferred_distance = 1
+color = Color(0.85, 0.82, 0.72, 1)
+sprite = ExtResource("sprite")
+sprite_height = 42.0
