@@ -3,16 +3,15 @@
 [ext_resource type="Script" path="res://src/combat/data/affinity_data.gd" id="script"]
 [ext_resource type="Resource" path="res://data/affinities/fire.tres" id="fire"]
 [ext_resource type="Resource" path="res://data/affinities/water.tres" id="water"]
-[ext_resource type="Resource" path="res://data/affinities/radiance.tres" id="radiance"]
 
 [resource]
 script = ExtResource("script")
 display_name = "Ferveur"
-hint = "« Ne laisse jamais l'une rencontrer l'autre, ou… éloigne-toi. »"
-description = "Chaque cible touchée explose, et blesse tout ce qui l'entoure, toi compris. Plus de 5 brûlures sur la cible s'ajoutent à l'explosion. La vapeur explose aussi."
+description = "Chaque cible touchée explose : %d dégâts autour d'elle, sans te blesser. La vapeur explose aussi."
 color = Color(0.95, 0.4, 0.75, 1)
 needs = Dictionary[StringName, int]({&"faith": 2, &"beatitude": 2})
-power_per_point = 1.0
-replaces = Array[ExtResource("script")]([ExtResource("fire"), ExtResource("water"), ExtResource("radiance")])
+power_per_point = 0.5
+replaces = Array[ExtResource("script")]([ExtResource("fire"), ExtResource("water")])
 blast_radius = 1
+blast_spares_caster = true
 detonates_above = 5

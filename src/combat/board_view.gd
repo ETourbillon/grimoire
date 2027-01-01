@@ -38,6 +38,14 @@ const COLOR_BLAST: Color = Color(1, 0.45, 0.25, 0.8)
 const COLOR_FALLOUT: Color = Color(1, 0.45, 0.25, 0.5)
 const COLOR_HP: Color = Color("7fc46b")
 const COLOR_LOSS: Color = Color("ff6b5e")
+const COLOR_BOLT: Color = Color("c79bf2")
+const COLOR_GAIN: Color = Color("9fdc7c")
+## Une élite se reconnaît à sa taille.
+const ELITE_SCALE: float = 1.28
+const STRIKE_TIME: float = 0.28
+## Bras au repos : où pointe la main, dans le repère de `ArmPainter`, et son extension.
+const ARM_IDLE: Array[Vector2] = [Vector2(1.5, 0.35)]
+const ARM_IDLE_EXTENSION: float = 0.75
 
 var state: CombatState
 ## Largeur que l'écran perd à droite, sous un panneau.
@@ -70,6 +78,12 @@ var _shown_hidden: Array[bool] = []
 var _shown_corpses: Dictionary[Vector2i, int] = {}
 var _flash: Array[Vector2i] = []
 var _flash_color: Color = COLOR_SELECTED
+## Éclair en train de sauter.
+var _bolt: PackedVector2Array = []
+var _arm: Arm
+## Points du board que le bras est en train de frapper. Vide : il est au repos.
+var _arm_targets: Array[Vector2] = []
+var _arm_extension: float = ARM_IDLE_EXTENSION
 var _font: Font = ThemeDB.fallback_font
 ## Point du board montré au centre de l'écran, et son grossissement.
 var _focus: Vector2 = Vector2.ZERO
@@ -87,17 +101,18 @@ func _ready() -> void:
 
 func show_state(new_state: CombatState) -> void:
 	state = new_state
+	sync()
+	frame()
+
+
+## Recale tout ce qui est affiché sur l'état.
+func sync() -> void:
+	_arm = Arm.of_entity(state.player())
 	_positions.clear()
 	_shown_hp.clear()
 	for entity: CombatEntity in state.entities:
 		_positions.append(state.grid.cell_to_local(entity.cell))
 		_shown_hp.append(entity.hp)
-	_sync()
-	frame()
-
-
-## Recale le terrain et les cachettes sur l'état.
-func _sync() -> void:
 	_shown_terrain = state.terrain.duplicate()
 	_shown_steam = state.steam.keys()
 	_shown_corpses.clear()
@@ -110,7 +125,6 @@ func _sync() -> void:
 
 
 func clear_overlays() -> void:
-	_sync()
 	fallout = []
 	options = []
 	selected = []
@@ -146,22 +160,38 @@ func play(events: Array[CombatEvent]) -> void:
 				if event.kind == CombatEvent.Kind.BLAST:
 					# Une explosion emporte la vapeur qu'elle touche.
 					_shown_steam = _shown_steam.filter(func(cell: Vector2i) -> bool: return cell not in event.cells or state.steam.has(cell))
+				if event.kind == CombatEvent.Kind.SKILL and event.entity == CombatState.PLAYER and not event.cells.is_empty():
+					await _stretch_arm(event.cells)
 				_flash = event.cells
 				_flash_color = COLOR_SELECTED if event.kind == CombatEvent.Kind.SKILL else COLOR_BLAST
 				queue_redraw()
 				await _pause(event, IMPACT_TIME)
 				_flash = []
+				_rest_arm()
 			CombatEvent.Kind.DAMAGE:
 				_shown_hp[event.entity] -= event.amount
 				_spawn_text(_positions[event.entity], "-%d" % event.amount, event.status.color if event.status != null else COLOR_LOSS)
 				queue_redraw()
 				await _pause(event, IMPACT_TIME)
 			CombatEvent.Kind.STATUS:
-				_spawn_text(_positions[event.entity], "%s %d" % [event.status.display_name, event.amount], event.status.color)
+				_spawn_text(_positions[event.entity], event.status.display_name if event.status.skips_turn else "%s %d" % [event.status.display_name, event.amount], event.status.color)
 				await _pause(event, IMPACT_TIME)
-			CombatEvent.Kind.EXPOSURE:
-				if not event.hidden:
-					_spawn_text(_positions[event.entity], "%d" % event.amount, event.status.color)
+			CombatEvent.Kind.BOLT:
+				_bolt = _zigzag(state.grid.cell_to_local(event.cells[0]), state.grid.cell_to_local(event.cells[1]))
+				queue_redraw()
+				await _pause(event, IMPACT_TIME)
+				_bolt = []
+			CombatEvent.Kind.HEAL:
+				_shown_hp[event.entity] += event.amount
+				_spawn_text(_positions[event.entity], "+%d" % event.amount, COLOR_HP)
+				queue_redraw()
+				await _pause(event, IMPACT_TIME)
+			CombatEvent.Kind.CONSUME:
+				await _stretch_arm(event.cells)
+				_shown_corpses.erase(event.cells[0])
+				_spawn_text(state.grid.cell_to_local(event.cells[0]), "Consommé", COLOR_LOSS)
+				await _pause(event, IMPACT_TIME)
+				_rest_arm()
 			CombatEvent.Kind.IGNITE:
 				_spawn_text(_positions[event.entity], "En feu !", COLOR_FLAME)
 				await _pause(event, IMPACT_TIME)
@@ -189,7 +219,9 @@ func play(events: Array[CombatEvent]) -> void:
 				queue_redraw()
 			CombatEvent.Kind.CORPSE_GONE:
 				_shown_corpses.erase(event.cells[0])
+				_spawn_text(state.grid.cell_to_local(event.cells[0]), "+%d exp." % event.amount, COLOR_GAIN)
 				queue_redraw()
+				await _pause(event, IMPACT_TIME)
 			CombatEvent.Kind.DEVOUR:
 				_shown_corpses.erase(event.cells[0])
 				_shown_hp[event.entity] += event.amount
@@ -205,7 +237,46 @@ func play(events: Array[CombatEvent]) -> void:
 				_spawn_text(_positions[event.entity], "Relevé !", COLOR_LOSS)
 				queue_redraw()
 				await _pause(event, IMPACT_TIME)
-	_sync()
+	sync()
+
+
+## Annonce un fait qui n'est pas un événement du combat, comme un niveau gagné.
+func announce(index: int, text: String) -> void:
+	_spawn_text(_positions[index], text, COLOR_GAIN)
+
+
+## Le bras se ramasse, puis se détend sur ces cases.
+func _stretch_arm(cells: Array[Vector2i]) -> void:
+	_arm_targets.clear()
+	if _arm.form == SkillData.Form.ARC:
+		_arm_targets.assign(cells.map(state.grid.cell_to_local))
+	else:
+		# Une ligne part de sa première case, un cercle est centré sur la case visée.
+		var middle: Vector2 = Vector2.ZERO
+		for cell: Vector2i in cells:
+			middle += state.grid.cell_to_local(cell) / cells.size()
+		_arm_targets.append(middle if _arm.form == SkillData.Form.DISC else state.grid.cell_to_local(cells[0]))
+	if not _is_on_screen(_positions[CombatState.PLAYER]):
+		return
+	var tween: Tween = create_tween()
+	tween.tween_method(_set_arm_extension, 0.6, 0.25, STRIKE_TIME * 0.35)
+	tween.tween_method(_set_arm_extension, 0.25, 1.0, STRIKE_TIME * 0.65).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	await tween.finished
+
+
+func _rest_arm() -> void:
+	_arm_targets.clear()
+	_set_arm_extension(ARM_IDLE_EXTENSION)
+
+
+func _set_arm_extension(extension: float) -> void:
+	_arm_extension = extension
+	queue_redraw()
+
+
+func _zigzag(from: Vector2, to: Vector2) -> PackedVector2Array:
+	var lift: Vector2 = Vector2(0, -28)
+	return [from + lift, from.lerp(to, 0.33) + lift * 1.7, from.lerp(to, 0.66) + lift * 0.5, to + lift]
 
 
 func _pause(event: CombatEvent, time: float) -> void:
@@ -258,7 +329,8 @@ func _draw() -> void:
 		# Ce qui se dresse passe devant les pieds de l'entité, le reste dessous.
 		order.append({"y": state.grid.cell_to_local(cell).y + (1.0 if _shown_terrain[cell].stands else -1.0), "cell": cell})
 	for cell: Vector2i in _shown_corpses:
-		order.append({"y": state.grid.cell_to_local(cell).y - 0.5, "corpse": cell})
+		# Couché, il reste visible dans les herbes, mais sous les pieds de qui s'y tient.
+		order.append({"y": state.grid.cell_to_local(cell).y + (1.5 if state.entity_at(cell) == -1 else -0.5), "corpse": cell})
 	for i: int in state.entities.size():
 		if _is_shown(i):
 			order.append({"y": _positions[i].y, "entity": i})
@@ -275,6 +347,8 @@ func _draw() -> void:
 	for i: int in state.entities.size():
 		if _is_shown(i):
 			_draw_hp(i)
+	if not _bolt.is_empty():
+		draw_polyline(_bolt, COLOR_BOLT, 6.0, true)
 	# Par-dessus toutes les barres, pour qu'aucune menace ne soit cachée.
 	for i: int in state.entities.size():
 		if _is_shown(i):
@@ -353,18 +427,37 @@ func _draw_token(index: int) -> void:
 
 
 func _draw_body(at: Vector2, entity: CombatEntity, alpha: float) -> void:
-	var texture: Texture2D = entity.sprite()
-	var size: Vector2 = texture.get_size() * entity.data.sprite_height / texture.get_height()
+	var texture: Texture2D = entity.data.sprite
+	var height: float = entity.data.sprite_height * (ELITE_SCALE if entity.elite else 1.0)
+	var size: Vector2 = texture.get_size() * height / texture.get_height()
 	draw_set_transform(at, 0.0, Vector2(1.0, 0.4))
 	draw_circle(Vector2.ZERO, size.x * 0.42, Color(0, 0, 0, 0.45 * alpha))
-	draw_set_transform(at, 0.0, Vector2(_facing(entity, at), 1.0))
+	var facing: float = _facing(entity, at)
+	draw_set_transform(at, 0.0, Vector2(facing, 1.0))
 	draw_texture_rect(texture, Rect2(Vector2(-size.x / 2.0, 6.0 - size.y), size), false, Color(1, 1, 1, alpha))
 	draw_set_transform(Vector2.ZERO)
+	if entity.is_player:
+		_draw_arm(at, facing, ArmPainter.unit(height), alpha)
 
 
-## 1 vers la droite, -1 vers la gauche. Les ennemis regardent le joueur.
+func _draw_arm(at: Vector2, facing: float, unit: float, alpha: float) -> void:
+	var targets: Array[Vector2] = []
+	for point: Vector2 in _arm_targets:
+		targets.append((point - at) * Vector2(facing, 1.0) / unit)
+	ArmPainter.draw(self, _arm, Transform2D(0.0, Vector2(facing, 1.0) * unit, 0.0, at), ARM_IDLE if targets.is_empty() else targets,
+		_arm_extension, alpha)
+
+
+## 1 vers la droite, -1 vers la gauche. Les ennemis regardent le joueur, qui regarde sa cible ou l'ennemi le plus proche.
 func _facing(entity: CombatEntity, at: Vector2) -> float:
-	return -1.0 if not entity.is_player and _positions[CombatState.PLAYER].x < at.x else 1.0
+	if not entity.is_player:
+		return -1.0 if _positions[CombatState.PLAYER].x < at.x else 1.0
+	var seen: Array[Vector2] = _arm_targets.slice(0, 1)
+	if seen.is_empty():
+		for i: int in range(1, state.entities.size()):
+			if _is_shown(i) and (seen.is_empty() or _positions[i].distance_to(at) < seen[0].distance_to(at)):
+				seen = [_positions[i]]
+	return -1.0 if not seen.is_empty() and seen[0].x < at.x else 1.0
 
 
 func _draw_hp(index: int) -> void:
@@ -404,13 +497,9 @@ func _draw_marks(index: int) -> void:
 		if status.is_burn() and (entity.on_fire or statuses[status] > status.ignites_above):
 			draw_circle(spot, 17, COLOR_FLAME, true, -1.0, true)
 		draw_circle(spot, 13, status.color.darkened(0.45), true, -1.0, true)
-		_draw_text(spot + Vector2(0, 7), str(statuses[status]), Color.WHITE, FONT_SIZE - 1, 0)
+		# Un état qui fait passer son tour n'a pas de charges à compter.
+		_draw_text(spot + Vector2(0, 7), "!" if status.skips_turn else str(statuses[status]), Color.WHITE, FONT_SIZE - 1, 0)
 		row += 1
-	if entity.exposure > 0:
-		# Autant de braises que de tours passés dans l'aura.
-		for i: int in entity.exposure:
-			draw_circle(at + Vector2(-9 + 18 * i, 32), 6, Color.BLACK, true, -1.0, true)
-			draw_circle(at + Vector2(-9 + 18 * i, 32), 4.5, aura_color, true, -1.0, true)
 
 
 func _draw_text(at: Vector2, text: String, color: Color, size: int, outline: int) -> void:

@@ -1,33 +1,35 @@
 class_name BuildScreen
 extends CanvasLayer
-## Choix de l'arme et des nœuds avant un combat. Travaille sur une copie, rendue par `confirmed`.
+## Ce que le héros est devenu, et l'arbre où dépenser ses points. S'ouvre à tout moment de la run.
 
-signal confirmed(build: CharacterBuild)
+## Un nœud est pris, ou le bras a changé de forme.
+signal changed
+signal closed
 
 const COLOR_MUTED: String = "#8f84a3"
+const COLOR_TITLE: String = "#c9a45c"
 const KIND_NAMES: Dictionary[TreeNodeData.Kind, String] = {
 	TreeNodeData.Kind.SMALL: "Petit nœud",
 	TreeNodeData.Kind.NOTABLE: "Notable",
 	TreeNodeData.Kind.KEYSTONE: "Clé de voûte",
 }
+const DEVOTIONS: Array[StringName] = [StatModifier.FAITH, StatModifier.REVELATION, StatModifier.SILENCE, StatModifier.BEATITUDE]
 
-var _build: CharacterBuild
-var _hero: EntityData
-var _weapon_buttons: Array[Button] = []
+var _run: RunState
 
 @onready var _tree: TreeView = $Background/Tree
 @onready var _points: Label = $Background/Detail/Points
-@onready var _reset: Button = $Background/Detail/Reset
 @onready var _node_name: Label = $Background/Detail/NodeName
 @onready var _node_kind: Label = $Background/Detail/NodeKind
 @onready var _node_text: Label = $Background/Detail/NodeText
-@onready var _node_note: Label = $Background/Detail/NodeNote
-@onready var _toggle: Button = $Background/Detail/Toggle
-@onready var _weapons: HBoxContainer = $Background/Side/Weapons
-@onready var _weapon_text: Label = $Background/Side/WeaponText
+@onready var _node_note: RichTextLabel = $Background/Detail/NodeNote
+@onready var _take: Button = $Background/Detail/Take
+@onready var _arm_name: Label = $Background/Side/ArmName
+@onready var _arm: ArmView = $Background/Side/Arm
+@onready var _figures: ArmFigures = $Background/Side/Figures
+@onready var _forms: HBoxContainer = $Background/Side/Forms
 @onready var _stats: Label = $Background/Side/Stats
-@onready var _grimoire: RichTextLabel = $Background/Side/Grimoire
-@onready var _back: Button = $Background/Side/Actions/Back
+@onready var _summary: RichTextLabel = $Background/Side/Summary
 
 
 func _ready() -> void:
@@ -35,37 +37,115 @@ func _ready() -> void:
 	_tree.void_tapped.connect(func() -> void:
 		_tree.selected = null
 		_refresh())
-	_toggle.pressed.connect(func() -> void: _toggle_node(_tree.selected))
-	_reset.pressed.connect(func() -> void:
-		_build.nodes.clear()
-		_refresh())
-	_back.pressed.connect(hide)
-	$Background/Side/Actions/Fight.pressed.connect(func() -> void:
+	_take.pressed.connect(func() -> void: _take_node(_tree.selected))
+	$Background/Detail/Close.pressed.connect(func() -> void:
 		hide()
-		confirmed.emit(_build))
+		closed.emit())
 
 
-func open(build: CharacterBuild, hero: EntityData, can_go_back: bool) -> void:
-	_build = build.copy()
-	_hero = hero
-	_back.visible = can_go_back
-	if _weapon_buttons.is_empty():
-		_create_weapon_buttons()
+func open(run: RunState) -> void:
+	_run = run
+	_tree.selected = null
 	_refresh()
 	show()
 
 
-func _create_weapon_buttons() -> void:
-	for weapon: WeaponData in _build.catalog.weapons:
+## Un premier toucher montre le nœud, un second le prend, comme en combat.
+func _on_node_tapped(node: TreeNodeData) -> void:
+	if node == _tree.selected:
+		_take_node(node)
+		return
+	_tree.selected = node
+	_refresh()
+
+
+func _take_node(node: TreeNodeData) -> void:
+	if _run.invest(node):
+		changed.emit()
+	_refresh()
+
+
+func _hero(build: CharacterBuild) -> CombatEntity:
+	return CombatEntity.new(_run.data.encounter.player, Vector2i.ZERO, true, build)
+
+
+func _refresh() -> void:
+	var build: CharacterBuild = _run.build
+	var hero: CombatEntity = _hero(build)
+	var next: CombatEntity = _refresh_detail(hero)
+	_tree.show_build(build)
+	_points.text = "%d point%s à dépenser" % [build.points_left(), "s" if build.points_left() > 1 else ""]
+	_arm.arm = Arm.of_entity(hero)
+	_arm_name.text = _arm.arm.title()
+	_figures.show_change(_arm.arm, Arm.of_entity(next))
+	_refresh_forms()
+	_stats.text = "PV %d / %d    PA %d    PM %d" % [_run.hp, hero.max_hp(), hero.ap, hero.mp]
+	_summary.text = _summary_text(build, hero)
+
+
+## Affiche le nœud touché, et renvoie le héros tel qu'il serait une fois ce nœud pris.
+func _refresh_detail(hero: CombatEntity) -> CombatEntity:
+	var node: TreeNodeData = _tree.selected
+	_take.visible = node != null and node not in _run.build.nodes
+	_tree.route = []
+	if node == null:
+		_node_name.text = "L'arbre des dévotions"
+		_node_kind.text = ""
+		_node_text.text = "À 2 points, la foi éveille le feu, la révélation la foudre, le silence le froid et la béatitude l'eau. À 6, l'élément prend sa forme forte."
+		_node_note.text = "[color=%s]Chaque niveau donne 1 point. Un nœud pris ne se rend pas. Touche un nœud pour le lire.[/color]" % COLOR_MUTED
+		return hero
+	_node_name.text = node.display_name
+	_node_kind.text = KIND_NAMES[node.kind]
+	_node_text.text = node.description
+	if node in _run.build.nodes:
+		_node_note.text = "[color=%s]Déjà pris.[/color]" % COLOR_MUTED
+		return hero
+	var route: Array[TreeNodeData] = _run.build.route_to(node)
+	_tree.route = route
+	var missing: int = route.size() - _run.build.points_left()
+	_take.disabled = missing > 0
+	if missing > 0:
+		_take.text = "Il manque %d point%s" % [missing, "s" if missing > 1 else ""]
+	else:
+		_take.text = "Investir %d point%s" % [route.size(), "s" if route.size() > 1 else ""]
+	var build: CharacterBuild = _run.build.copy()
+	build.nodes.append_array(route)
+	var next: CombatEntity = _hero(build)
+	_node_note.text = _awakening_text(hero, next, route.size())
+	return next
+
+
+## Ce que le chemin vers le nœud touché éveille ou remplace.
+func _awakening_text(hero: CombatEntity, next: CombatEntity, steps: int) -> String:
+	var lines: PackedStringArray = []
+	if steps > 1:
+		lines.append("[color=%s]Chemin : %d nœuds.[/color]" % [COLOR_MUTED, steps])
+	for affinity: AffinityData in next.affinities:
+		if affinity not in hero.affinities:
+			lines.append("Éveille %s : %s" % [_affinity_name(affinity), affinity.text(next.modifiers)])
+	for affinity: AffinityData in hero.affinities:
+		if affinity not in next.affinities:
+			lines.append("%s disparaît dans le mélange." % _affinity_name(affinity))
+	return "\n".join(lines)
+
+
+func _affinity_name(affinity: AffinityData) -> String:
+	return "[color=#%s]%s[/color]" % [affinity.color.lightened(0.2).to_html(false), affinity.display_name]
+
+
+## Un bouton par forme apprise, dès qu'il y en a deux.
+func _refresh_forms() -> void:
+	for child: Node in _forms.get_children():
+		child.free()
+	var forms: Array[SkillData.Form] = _run.build.forms()
+	_forms.visible = forms.size() > 1
+	for form: SkillData.Form in forms:
 		var button: Button = Button.new()
-		button.text = weapon.display_name
-		button.icon = weapon.wielder_sprite
-		button.add_theme_constant_override("icon_max_width", 36)
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.text = Arm.FORM_NAMES[form]
 		button.toggle_mode = true
+		button.button_pressed = form == _run.build.form
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(0, 88)
+		button.custom_minimum_size = Vector2(0, 56)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 20)
 		var style: StyleBoxFlat = StyleBoxFlat.new()
@@ -73,82 +153,32 @@ func _create_weapon_buttons() -> void:
 		style.set_corner_radius_all(6)
 		button.add_theme_stylebox_override("pressed", style)
 		button.add_theme_color_override("font_pressed_color", Color.BLACK)
-		button.pressed.connect(func() -> void:
-			_build.weapon = weapon
-			_refresh())
-		_weapons.add_child(button)
-		_weapon_buttons.append(button)
+		button.pressed.connect(_choose_form.bind(form))
+		_forms.add_child(button)
 
 
-## Un premier toucher montre le nœud, un second le prend ou le rend, comme en combat.
-func _on_node_tapped(node: TreeNodeData) -> void:
-	if node == _tree.selected:
-		_toggle_node(node)
-		return
-	_tree.selected = node
-	_refresh()
+func _choose_form(form: SkillData.Form) -> void:
+	_run.set_form(form)
+	changed.emit()
+	# Le bouton touché va disparaître : on le laisse finir.
+	_refresh.call_deferred()
 
 
-func _toggle_node(node: TreeNodeData) -> void:
-	if node in _build.nodes:
-		_build.give_back(node)
-	else:
-		_build.take_route(node)
-	_refresh()
-
-
-func _refresh() -> void:
-	for i: int in _weapon_buttons.size():
-		_weapon_buttons[i].set_pressed_no_signal(_build.catalog.weapons[i] == _build.weapon)
-	_refresh_detail()
-	_tree.show_build(_build)
-	var left: int = _build.points_left()
-	_points.text = "%d point%s à dépenser" % [left, "s" if left > 1 else ""]
-	_reset.disabled = _build.nodes.is_empty()
-	var hero: CombatEntity = CombatEntity.new(_hero, Vector2i.ZERO, true, _build)
-	_weapon_text.text = "%d dégâts. %s\n%s" % [_build.weapon.power, _build.weapon.description,
-		", ".join(hero.skills.map(func(skill: SkillData) -> String: return skill.display_name))]
-	_stats.text = "PV %d    PA %d    PM %d\nFoi %d    Béatitude %d" % [hero.hp, hero.ap, hero.mp,
-		hero.stat(StatModifier.FAITH, 0), hero.stat(StatModifier.BEATITUDE, 0)]
-	var pages: PackedStringArray = []
-	for affinity: AffinityData in _build.catalog.affinities:
-		pages.append(_page(affinity, hero))
-	_grimoire.text = "\n".join(pages)
-
-
-func _refresh_detail() -> void:
-	var node: TreeNodeData = _tree.selected
-	_toggle.visible = node != null
-	_tree.route = []
-	if node == null:
-		_node_name.text = "Ton arbre"
-		_node_kind.text = ""
-		_node_text.text = "Pars du centre. Plus tu t'en éloignes, plus tu te spécialises."
-		_node_note.text = "Touche un nœud pour le lire. Pince ou fais glisser pour explorer."
-		return
-	var route: Array[TreeNodeData] = _build.route_to(node)
-	var affordable: bool = route.size() <= _build.points_left()
-	if affordable:
-		_tree.route = route
-	_node_name.text = node.display_name
-	_node_kind.text = KIND_NAMES[node.kind]
-	_node_text.text = node.description
-	_node_note.text = "" if _build.is_useful(node) else "Sans effet avec cette arme."
-	_toggle.disabled = not affordable
-	if node in _build.nodes:
-		_toggle.text = "Rendre"
-	else:
-		_toggle.text = "Prendre (%d point%s)" % [route.size(), "s" if route.size() > 1 else ""]
-
-
-## Une page se lit à mesure qu'on investit : rien, puis un indice, puis l'effet.
-func _page(affinity: AffinityData, hero: CombatEntity) -> String:
-	if affinity in hero.affinities:
-		return "[color=#%s]%s %d[/color]. %s" % [affinity.color.lightened(0.2).to_html(false),
-			affinity.display_name, affinity.power(hero.modifiers), affinity.description]
-	for other: AffinityData in hero.affinities:
-		if affinity in other.replaces:
-			return "[color=%s]%s, fondu dans : %s.[/color]" % [COLOR_MUTED, affinity.display_name, other.display_name]
-	if affinity.needs.keys().all(func(stat: StringName) -> bool: return hero.stat(stat, 0) * 2 >= affinity.needs[stat]):
-		return "[i]%s[/i]" % affinity.hint
-	return "[color=%s]Une page illisible.[/color]" % COLOR_MUTED
+func _summary_text(build: CharacterBuild, hero: CombatEntity) -> String:
+	var lines: PackedStringArray = ["[color=%s]Pouvoirs[/color]" % COLOR_TITLE]
+	for affinity: AffinityData in hero.affinities:
+		lines.append("%s : %s" % [_affinity_name(affinity), affinity.text(hero.modifiers)])
+	if hero.affinities.is_empty():
+		lines.append("[color=%s]Aucun pour l'instant.[/color]" % COLOR_MUTED)
+	var devotions: PackedStringArray = []
+	for i: int in DEVOTIONS.size():
+		devotions.append("%s %d" % [build.catalog.branches[i].to_lower(), hero.stat(DEVOTIONS[i], 0)])
+	lines.append("[color=%s]%s[/color]" % [COLOR_MUTED, ", ".join(devotions)])
+	lines.append("[color=%s]Mutations[/color]" % COLOR_TITLE)
+	for mutation: MutationData in build.mutations:
+		lines.append("%s : %s" % [mutation.display_name, mutation.description.replace("\n", ", ")])
+	if build.flesh > 0:
+		lines.append("Chair des corps mangés : +%d puissance" % build.flesh)
+	if build.mutations.is_empty():
+		lines.append("[color=%s]Consomme un cadavre pour faire muter ton bras.[/color]" % COLOR_MUTED)
+	return "\n".join(lines)

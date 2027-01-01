@@ -7,5 +7,4 @@ script = ExtResource("script")
 display_name = "Morsure"
 description = "Mord une case voisine."
 ap_cost = 3
-tags = Array[StringName]([&"melee"])
-shape = 1
+shape = 2

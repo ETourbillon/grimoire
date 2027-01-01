@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Frapper"
+description = "Ton bras frappe. Sa forme vient des corps que tu as consommés."
+ap_cost = 2
+shape = 2
+shares_power = true
+collision_damage = 3

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AffinityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/affinity_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Vision"
+description = "La foudre saute jusqu'à 3 fois."
+color = Color(0.88, 0.75, 1, 1)
+needs = Dictionary[StringName, int]({&"revelation": 6})
+power_per_point = 0.0
+chain_jumps = 2

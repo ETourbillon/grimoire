@@ -4,6 +4,8 @@ extends RefCounted
 
 const COLOR_LOSS: String = "#ff6b5e"
 const COLOR_MUTED: String = "#8f84a3"
+const COLOR_GAIN: String = "#9fdc7c"
+const COLOR_LIGHTNING: String = "#c79bf2"
 
 var lines: PackedStringArray = []
 
@@ -16,6 +18,11 @@ var _damage_hits: int = 0
 func start_turn(turn: int) -> void:
 	_last_damage = null
 	lines.append("[color=%s]— Tour %d —[/color]" % [COLOR_MUTED, turn])
+
+
+func add_level(level: int) -> void:
+	_last_damage = null
+	lines.append("[color=%s]Niveau %d : 1 point pour l'arbre[/color]" % [COLOR_GAIN, level])
 
 
 func add(event: CombatEvent, state: CombatState) -> void:
@@ -38,8 +45,12 @@ func add(event: CombatEvent, state: CombatState) -> void:
 				who, event.status.color.to_html(false), event.status.display_name.to_lower(), event.amount])
 		CombatEvent.Kind.BLAST:
 			lines.append("  [color=%s]Explosion ![/color]" % COLOR_LOSS)
-		CombatEvent.Kind.EXPOSURE:
-			lines.append("  [color=%s]%s s'attarde près de toi (tour %d)[/color]" % [COLOR_MUTED, who, event.amount])
+		CombatEvent.Kind.BOLT:
+			lines.append("  [color=%s]La foudre saute sur[/color] %s" % [COLOR_LIGHTNING, who])
+		CombatEvent.Kind.HEAL:
+			lines.append("  %s regagne [color=%s]%d PV[/color]" % [who, COLOR_GAIN, event.amount])
+		CombatEvent.Kind.CONSUME:
+			lines.append("%s [color=%s]consomme le cadavre[/color] de %s" % [_name(event.source, state), COLOR_LOSS, who])
 		CombatEvent.Kind.IGNITE:
 			lines.append("  %s [color=%s]prend feu ![/color]" % [who, COLOR_LOSS])
 		CombatEvent.Kind.REVEAL:
@@ -53,8 +64,8 @@ func add(event: CombatEvent, state: CombatState) -> void:
 		CombatEvent.Kind.TERRAIN:
 			_add_terrain(event)
 		CombatEvent.Kind.CORPSE_GONE:
-			lines.append("  [color=%s]Le cadavre de %s %s[/color]" % [COLOR_MUTED, state.entities[event.entity].label(),
-				"disparaît" if event.source == -1 else "est détruit"])
+			lines.append("  [color=%s]Le cadavre de %s %s :[/color] [color=%s]+%d exp.[/color]" % [COLOR_MUTED,
+				state.entities[event.entity].label(), "disparaît" if event.source == -1 else "est détruit", COLOR_GAIN, event.amount])
 		CombatEvent.Kind.DEVOUR:
 			lines.append("%s [color=%s]dévore un cadavre[/color] et regagne %d PV" % [who, COLOR_LOSS, event.amount])
 		CombatEvent.Kind.RAISE:
@@ -93,6 +104,8 @@ func _add_damage(event: CombatEvent, who: String) -> void:
 			detail = " (éclats)"
 		CombatEvent.Cause.THORNS:
 			detail = " (ronces)"
+		CombatEvent.Cause.LIGHTNING:
+			detail = " (foudre)"
 		CombatEvent.Cause.STATUS:
 			detail = " (%s)" % event.status.display_name.to_lower()
 	lines.append("  %s [color=%s]-%d PV[/color]%s" % [who, COLOR_LOSS, _damage_total, detail])

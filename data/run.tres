@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RunData" format=3]
+
+[ext_resource type="Script" path="res://src/run/data/run_data.gd" id="script"]
+[ext_resource type="Script" path="res://src/combat/data/entity_data.gd" id="entity_script"]
+[ext_resource type="Resource" path="res://data/encounters/reference.tres" id="encounter"]
+[ext_resource type="Resource" path="res://data/build_catalog.tres" id="catalog"]
+[ext_resource type="Resource" path="res://data/entities/prowler.tres" id="prowler"]
+[ext_resource type="Resource" path="res://data/entities/spitter.tres" id="spitter"]
+[ext_resource type="Resource" path="res://data/entities/golem.tres" id="golem"]
+[ext_resource type="Resource" path="res://data/entities/impaler.tres" id="impaler"]
+[ext_resource type="Resource" path="res://data/entities/scavenger.tres" id="scavenger"]
+[ext_resource type="Resource" path="res://data/entities/gravedigger.tres" id="gravedigger"]
+
+[resource]
+script = ExtResource("script")
+encounter = ExtResource("encounter")
+catalog = ExtResource("catalog")
+common_enemies = Array[ExtResource("entity_script")]([ExtResource("prowler"), ExtResource("spitter"), ExtResource("golem"), ExtResource("impaler")])
+grave_enemies = Array[ExtResource("entity_script")]([ExtResource("scavenger"), ExtResource("gravedigger")])

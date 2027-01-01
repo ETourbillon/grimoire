@@ -9,15 +9,13 @@
 [resource]
 script = ExtResource("script")
 display_name = "Sbire"
-description = "Fragile, il ne laisse pas de cadavre."
-max_hp = 12
+description = "Il te poursuit. Il ne laisse ni cadavre ni expérience."
+max_hp = 8
 max_ap = 3
 max_mp = 3
 weapon = ExtResource("weapon")
 skills = Array[ExtResource("skill_script")]([ExtResource("skill")])
-small = true
 leaves_corpse = false
-preferred_distance = 1
-color = Color(0.85, 0.82, 0.72, 1)
+color = Color(0.72, 0.66, 0.84, 1)
 sprite = ExtResource("sprite")
-sprite_height = 42.0
+sprite_height = 46.0

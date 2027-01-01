@@ -2,20 +2,15 @@ extends TestSuite
 
 const CATALOG: BuildCatalog = preload("res://data/build_catalog.tres")
 const HERO: EntityData = preload("res://data/entities/hero.tres")
-const FIRE: AffinityData = preload("res://data/affinities/fire.tres")
-const WATER: AffinityData = preload("res://data/affinities/water.tres")
-const RADIANCE: AffinityData = preload("res://data/affinities/radiance.tres")
-const FERVOR: AffinityData = preload("res://data/affinities/fervor.tres")
 
 
 func _node(id: String) -> TreeNodeData:
 	return load("res://data/tree/%s.tres" % id)
 
 
-func _build(ids: Array[String] = []) -> CharacterBuild:
+func _build(level: int = 0) -> CharacterBuild:
 	var build: CharacterBuild = CharacterBuild.new(CATALOG)
-	for id: String in ids:
-		check_eq(build.take(_node(id)), true, id)
+	build.level = level
 	return build
 
 
@@ -77,55 +72,27 @@ func _affinity(status: StatusData, blast_radius: int = 0) -> AffinityData:
 	return affinity
 
 
-func _ids(build: CharacterBuild) -> Array:
-	return build.nodes.map(func(node: TreeNodeData) -> String: return node.resource_path.get_file().get_basename())
-
-
 func test_nodes_need_a_path_and_points() -> void:
-	var build: CharacterBuild = _build()
-	check_eq(build.take(_node("keen_edge")), false, "sans chemin")
-	build = _build(["high_guard", "keen_edge", "long_thrust", "long_reach"])
-	check_eq(build.points_left(), CATALOG.points - 4, "points")
-	while build.points_left() > 0:
-		build.take(CATALOG.nodes.filter(build.can_take)[0])
-	check_eq(CATALOG.nodes.any(build.can_take), false, "sans point")
-
-
-func test_links_go_both_ways() -> void:
-	check_eq(_build(["sure_hand", "supple_wrist", "long_thrust", "keen_edge"]).nodes.size(), 4, "de l'extérieur vers l'intérieur")
-
-
-func test_giving_back_a_node_returns_what_is_cut_from_the_center() -> void:
-	var build: CharacterBuild = _build(["high_guard", "keen_edge", "long_thrust", "morning_prayer"])
-	build.give_back(_node("high_guard"))
-	check_eq(_ids(build), ["morning_prayer"], "îlot rendu")
-	build = _build(["high_guard", "keen_edge", "long_thrust", "supple_wrist", "sure_hand"])
-	build.give_back(_node("high_guard"))
-	check_eq(build.nodes.size(), 4, "encore relié par l'autre côté")
-
-
-func test_route_takes_the_shortest_path_or_nothing() -> void:
-	var build: CharacterBuild = _build()
-	check_eq(build.route_to(_node("unholy_blade")).size(), 5, "du centre au bord")
-	check_eq(build.take_route(_node("unholy_blade")), true, "route prise")
-	check_eq(build.route_to(_node("unholy_blade")).size(), 0, "déjà pris")
+	var build: CharacterBuild = _build(5)
+	check_eq(build.route_to(_node("burning_bush")).size(), 5, "du centre au bord")
+	check_eq(build.take_route(_node("ecstasy")), true, "route prise")
+	check_eq(build.nodes.size(), 5, "avec ce qui y mène")
+	check_eq(build.route_to(_node("ecstasy")).size(), 0, "déjà pris")
+	check_eq(build.take_route(_node("morning_prayer")), false, "sans point")
+	build.level = 7
 	check_eq(build.take_route(_node("burning_mind")), false, "trop cher")
 	check_eq(build.nodes.size(), 5, "rien de pris à moitié")
-	check_eq(build.route_to(_node("zealous_blade")).size(), 2, "depuis le nœud le plus proche")
 
 
 func test_every_node_is_linked_readable_and_apart() -> void:
 	var view: TreeView = TreeView.new()
 	view.size = Vector2(600, 684)
 	view.show_build(_build())
+	check_eq(CATALOG.nodes.size(), 36, "nœuds")
 	for node: TreeNodeData in CATALOG.nodes:
 		check_eq(view.node_at(view.node_position(node)), node, node.display_name)
 		check_eq(node.icon != null, true, "icône de " + node.display_name)
-		check_eq(_build().route_to(node).size() in range(1, CATALOG.points + 1), true, "à portée : " + node.display_name)
-		check_eq(CATALOG.weapons.any(func(weapon: WeaponData) -> bool:
-			var build: CharacterBuild = _build()
-			build.weapon = weapon
-			return build.is_useful(node)), true, "utile à une arme : " + node.display_name)
+		check_eq(_build().route_to(node).size() in range(1, 7), true, "à portée : " + node.display_name)
 		for other: TreeNodeData in CATALOG.nodes:
 			var gap: float = view.node_position(node).distance_to(view.node_position(other))
 			check_eq(node == other or gap >= view._radius(node) + view._radius(other), true,
@@ -133,36 +100,25 @@ func test_every_node_is_linked_readable_and_apart() -> void:
 	view.free()
 
 
-func test_devotions_awaken_affinities_and_their_mix_replaces_them() -> void:
-	check_eq(_build(["ash_letters"]).affinities().size(), 0, "trop peu")
-	check_eq(_build(["ash_letters", "morning_prayer"]).affinities(), [FIRE] as Array[AffinityData], "feu")
-	check_eq(_build(["serene_smile", "fair_current"]).affinities(), [WATER] as Array[AffinityData], "eau")
-	check_eq(_build(["ash_letters", "incense", "serene_smile", "fair_current"]).affinities(),
-		[FERVOR] as Array[AffinityData], "ferveur")
-	check_eq(_build(["ash_letters", "morning_prayer", "fevered_reading", "vow", "burning_bush"]).affinities(),
-		[RADIANCE] as Array[AffinityData], "radiance")
-
-
-func test_each_weapon_brings_its_own_skills() -> void:
-	var build: CharacterBuild = _build()
-	var sword: Array[SkillData] = build.skills()
-	build.weapon = CATALOG.weapons[1]
-	check_eq(build.weapon.skills.size(), 2, "attaque de base et secondaire")
-	check_eq(build.weapon.skills.any(func(skill: SkillData) -> bool: return skill in sword), false, "propres à l'arme")
-	check_eq(CombatEntity.new(HERO, Vector2i.ZERO, true, build).skills, build.skills(), "en main du héros")
-
-
-func test_nodes_only_help_matching_families() -> void:
-	var build: CharacterBuild = _build()
-	check_eq(build.is_useful(_node("heavy_arm")), false, "gourdin, épée en main")
-	check_eq(build.is_useful(_node("long_reach")), true, "allonge, épée en main")
-	build.weapon = CATALOG.weapons[1]
-	check_eq(build.is_useful(_node("heavy_arm")), true, "gourdin en main")
-	check_eq(build.is_useful(_node("long_reach")), false, "allonge, gourdin en main")
+func test_devotions_awaken_affinities_and_fervor_replaces_two() -> void:
+	var names: Callable = func(points: Dictionary) -> Array:
+		var modifiers: Array[StatModifier] = []
+		for stat: StringName in points:
+			modifiers.append(_modifier(stat, points[stat]))
+		return AffinityData.awakened(CATALOG.affinities, modifiers).map(func(affinity: AffinityData) -> String:
+			return affinity.display_name + " %d" % affinity.power(modifiers))
+	check_eq(names.call({StatModifier.FAITH: 1}), [], "trop peu")
+	check_eq(names.call({StatModifier.FAITH: 2}), ["Feu 2"], "feu")
+	check_eq(names.call({StatModifier.FAITH: 6}), ["Feu 5", "Radiance 3"], "radiance")
+	check_eq(names.call({StatModifier.FAITH: 2, StatModifier.BEATITUDE: 2}), ["Ferveur 2"], "ferveur")
+	check_eq(names.call({StatModifier.SILENCE: 6}), ["Froid 2", "Vide 3"], "froid")
+	check_eq(names.call({StatModifier.REVELATION: 3}), ["Foudre 5"], "foudre")
 
 
 func test_build_changes_the_hero() -> void:
-	var build: CharacterBuild = _build(["serene_smile", "light_step"])
+	var build: CharacterBuild = _build(6)
+	build.take_route(_node("march"))
+	build.take_route(_node("held_breath"))
 	var hero: CombatEntity = CombatEntity.new(HERO, Vector2i.ZERO, true, build)
 	check_eq(hero.max_hp() > HERO.max_hp and hero.hp == hero.max_hp(), true, "PV")
 	check_eq(hero.mp, HERO.max_mp + 1, "PM")
@@ -180,21 +136,15 @@ func test_inflicted_status_follows_the_damage_dealt() -> void:
 	check_eq(enemy.statuses[venom.status], 5, "moitié des dégâts")
 
 
-func test_aura_burns_only_those_who_linger() -> void:
+func test_aura_burns_those_who_end_their_turn_nearby() -> void:
 	var affinity: AffinityData = _affinity(_status(1, 1))
 	affinity.aura_radius = 2
-	affinity.aura_delay = 2
+	affinity.status_on_hit = false
 	var state: CombatState = _duel(_fighter([affinity], [_modifier(StatModifier.FAITH, 2)]), [Vector2i(4, 2), Vector2i(7, 2)])
-	var near: CombatEntity = state.entities[1]
+	state.use_skill(0, _skill({"reach": 2, "power_ratio": 0.0}), Vector2i.RIGHT)
+	check_eq(state.entities[1].statuses.size(), 0, "pas par les coups")
 	state.play_enemies()
-	check_eq([near.exposure, near.hp], [1, 50], "un tour ne suffit pas")
-	state.start_next_turn()
-	check_eq(state.copy().entities[1].exposure, 1, "copie")
-	state.play_enemies()
-	check_eq([near.hp, state.entities[2].hp], [48, 50], "le second tour embrase")
-	near.cell = Vector2i(7, 6)
-	state.play_enemies()
-	check_eq(near.exposure, 0, "s'éloigner remet à zéro")
+	check_eq([state.entities[1].hp, state.entities[2].hp], [48, 50])
 
 
 func test_skill_properties_go_through_the_pipeline() -> void:
@@ -236,3 +186,53 @@ func test_blast_spares_nobody_nearby() -> void:
 		[Vector2i(3, 2), Vector2i(4, 2), Vector2i(6, 2)])
 	state.use_skill(0, _skill(), Vector2i.RIGHT)
 	check_eq(state.entities.map(func(entity: CombatEntity) -> int: return entity.hp), [45, 35, 45, 50])
+
+
+func test_chill_freezes_at_five_and_costs_one_turn() -> void:
+	var frozen: StatusData = _status(0, 0)
+	frozen.skips_turn = true
+	var chill: StatusData = _status(0, 0)
+	chill.lasts = true
+	chill.becomes_at = 5
+	chill.becomes = frozen
+	var void_affinity: AffinityData = _affinity(null)
+	void_affinity.shatters = frozen
+	void_affinity.shatter_percent = 50
+	var state: CombatState = _duel(_fighter([_affinity(chill), void_affinity], [_modifier(StatModifier.FAITH, 3)]), [Vector2i(3, 2)])
+	var enemy: CombatEntity = state.entities[1]
+	enemy.data.skills = [_skill({"shape": SkillData.Shape.TARGET})]
+	state.use_skill(0, _skill(), Vector2i.RIGHT)
+	check_eq(enemy.statuses, {chill: 3} as Dictionary[StatusData, int], "givre")
+	state.use_skill(0, _skill(), Vector2i.RIGHT)
+	check_eq(enemy.statuses, {frozen: 1} as Dictionary[StatusData, int], "gelé")
+	state.play_enemies()
+	check_eq(state.player().hp, 50, "passe son tour")
+	state.player().ap = 6
+	state.use_skill(0, _skill(), Vector2i.RIGHT)
+	check_eq(enemy.hp, 15, "brisé")
+	check_eq(enemy.statuses.has(chill), false, "pas de givre sur la glace")
+	state.start_next_turn()
+	check_eq(enemy.skips_turn(), false, "dégelé")
+	state.play_enemies()
+	check_eq(state.player().hp < 50, true, "reprend")
+
+
+func test_lightning_jumps_to_the_nearest_unhit_enemy() -> void:
+	var lightning: AffinityData = _affinity(null)
+	lightning.chain_jumps = 2
+	var state: CombatState = _duel(_fighter([lightning], [_modifier(StatModifier.FAITH, 4)]),
+		[Vector2i(3, 2), Vector2i(5, 2), Vector2i(7, 2), Vector2i(3, 7)])
+	state.use_skill(0, _skill({"hits": 2, "power_ratio": 0.0}), Vector2i.RIGHT)
+	check_eq(state.entities.map(func(entity: CombatEntity) -> int: return entity.hp), [50, 50, 42, 42, 50])
+
+
+func test_soaked_gets_heavy_and_dries_slowly() -> void:
+	var soaked: StatusData = load("res://data/statuses/soaked.tres")
+	var state: CombatState = _duel(_fighter(), [Vector2i(3, 2)])
+	var enemy: CombatEntity = state.entities[1]
+	state._add_status(1, 0, soaked, 2, [] as Array[CombatEvent])
+	check_eq([enemy.max_mp(), state.hit_damage(enemy, _skill())], [3, 8], "léger")
+	state._add_status(1, 0, soaked, 9, [] as Array[CombatEvent])
+	check_eq([enemy.max_mp(), state.hit_damage(enemy, _skill())], [2, 5], "plafonné")
+	state.start_next_turn()
+	check_eq(enemy.statuses[soaked], 3, "sèche")

@@ -3,20 +3,21 @@
 [ext_resource type="Script" path="res://src/combat/data/entity_data.gd" id="script"]
 [ext_resource type="Texture2D" path="res://assets/entities/prowler.svg" id="sprite"]
 [ext_resource type="Resource" path="res://data/weapons/fangs.tres" id="weapon"]
-[ext_resource type="Resource" path="res://data/skills/bite.tres" id="bite"]
+[ext_resource type="Resource" path="res://data/skills/bite.tres" id="skill"]
 [ext_resource type="Script" path="res://src/combat/data/skill_data.gd" id="skill_script"]
 
 [resource]
 script = ExtResource("script")
 display_name = "Rôdeur"
-description = "Rapide et tenace, il poursuit le joueur pour le mordre."
-max_hp = 22
-max_ap = 4
-max_mp = 4
+description = "Il court vers toi et griffe."
+max_hp = 17
+max_ap = 3
+max_mp = 3
 weapon = ExtResource("weapon")
-skills = Array[ExtResource("skill_script")]([ExtResource("bite")])
+skills = Array[ExtResource("skill_script")]([ExtResource("skill")])
+experience = 3
+family = &"slash"
 small = true
-preferred_distance = 1
 color = Color(0.627, 0.353, 0.706, 1)
 sprite = ExtResource("sprite")
 sprite_height = 42.0

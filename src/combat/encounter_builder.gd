@@ -1,20 +1,25 @@
 class_name EncounterBuilder
 extends RefCounted
-## Tire un board jouable à partir d'une rencontre et de réglages. La même graine redonne le même combat,
-## quel que soit le build, pour pouvoir les comparer.
+## Tire un board jouable à partir d'une rencontre et de réglages. La même graine redonne le même combat.
 
 
+## `group` : les monstres prévus par la run, ou ceux de la rencontre s'il est vide.
+## `hp_percent` et `damage_percent` : ce qu'ils gagnent au fil de la run.
 static func build(encounter: EncounterData, rng: RandomNumberGenerator, player_build: CharacterBuild = null,
-		settings: FightSettings = FightSettings.new()) -> CombatState:
+		settings: FightSettings = FightSettings.new(), group: Array[Foe] = [], hp_percent: int = 100,
+		damage_percent: int = 100) -> CombatState:
+	if group.is_empty():
+		for data: EntityData in encounter.enemies:
+			group.append(Foe.new(data))
 	while true:
-		var state: CombatState = _try_build(encounter, rng, player_build, settings)
+		var state: CombatState = _try_build(encounter, rng, player_build, settings, group, hp_percent, damage_percent)
 		if state != null:
 			return state
 	return null
 
 
 static func _try_build(encounter: EncounterData, rng: RandomNumberGenerator, player_build: CharacterBuild,
-		settings: FightSettings) -> CombatState:
+		settings: FightSettings, group: Array[Foe], hp_percent: int, damage_percent: int) -> CombatState:
 	var state: CombatState = CombatState.new()
 	state.grid = HexGrid.new(settings.board_size())
 	var bare: Array[Vector2i] = _shuffled(state.grid.cells(), rng)
@@ -34,25 +39,29 @@ static func _try_build(encounter: EncounterData, rng: RandomNumberGenerator, pla
 			bare.append(cell)
 	var spots: Array[Vector2i] = _shuffled(bare.filter(func(cell: Vector2i) -> bool:
 		return state.grid.distance(start, cell) >= encounter.min_enemy_distance), rng)
-	var enemies: Array[EntityData] = _draw_enemies(encounter, settings.enemy_count(encounter), rng)
+	var enemies: Array[Foe] = _draw_enemies(group, settings.enemy_count(encounter, group.size()), rng)
 	if spots.size() < enemies.size():
 		return null
-	for enemy: EntityData in enemies:
-		var entity: CombatEntity = CombatEntity.new(enemy, spots.pop_back(), false, null, _power_modifiers(settings.monster_power))
-		if enemies.count(enemy) > 1:
-			entity.number = 1 + state.entities.filter(func(other: CombatEntity) -> bool: return other.data == enemy).size()
+	for foe: Foe in enemies:
+		var entity: CombatEntity = CombatEntity.new(foe.data, spots.pop_back(), false, null, _power_modifiers(settings.monster_power))
+		entity.elite = foe.elite
+		entity.grow(hp_percent, damage_percent)
+		var twins: int = enemies.filter(func(other: Foe) -> bool: return other.data == foe.data and other.elite == foe.elite).size()
+		if twins > 1:
+			entity.number = 1 + state.entities.filter(func(other: CombatEntity) -> bool:
+				return other.data == foe.data and other.elite == foe.elite).size()
 		state.entities.append(entity)
 	return state
 
 
-## Pioche dans la rencontre, et la remélange une fois épuisée : le mélange d'ennemis reste le même à toute taille.
+## Pioche dans le groupe, et le remélange une fois épuisé : le mélange d'ennemis reste le même à toute taille.
 ## L'ordre de pioche est l'ordre du tour.
-static func _draw_enemies(encounter: EncounterData, count: int, rng: RandomNumberGenerator) -> Array[EntityData]:
-	var result: Array[EntityData] = []
-	var bag: Array = []
+static func _draw_enemies(group: Array[Foe], count: int, rng: RandomNumberGenerator) -> Array[Foe]:
+	var result: Array[Foe] = []
+	var bag: Array[Foe] = []
 	while result.size() < count:
 		if bag.is_empty():
-			bag = encounter.enemies.duplicate()
+			bag = group.duplicate()
 		result.append(bag.pop_at(rng.randi_range(0, bag.size() - 1)))
 	return result
 
@@ -77,14 +86,9 @@ static func _grow(state: CombatState, bare: Array[Vector2i], patch: TerrainPatch
 ## Force des monstres, en pourcentage : PV, dégâts, PA et PM d'un coup, dans le pipeline commun.
 static func _power_modifiers(monster_power: int) -> Array[StatModifier]:
 	var result: Array[StatModifier] = []
-	if monster_power == 100:
-		return result
 	for stat: StringName in [StatModifier.MAX_HP, StatModifier.DAMAGE_DEALT, StatModifier.MAX_AP, StatModifier.MAX_MP]:
-		var modifier: StatModifier = StatModifier.new()
-		modifier.stat = stat
-		modifier.kind = StatModifier.Kind.PERCENT
-		modifier.value = monster_power - 100
-		result.append(modifier)
+		if monster_power != 100:
+			result.append(StatModifier.percent(stat, monster_power - 100))
 	return result
 
 

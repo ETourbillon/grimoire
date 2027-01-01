@@ -4,6 +4,6 @@
 
 [resource]
 script = ExtResource("script")
-display_name = "Griffes"
-power = 6
+display_name = "Serres"
+power = 4
 tags = Array[StringName]([&"slashing"])

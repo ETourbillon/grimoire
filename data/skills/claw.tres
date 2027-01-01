@@ -7,5 +7,4 @@ script = ExtResource("script")
 display_name = "Griffure"
 description = "Griffe une case voisine."
 ap_cost = 3
-tags = Array[StringName]([&"melee"])
-reach = 1
+shape = 2

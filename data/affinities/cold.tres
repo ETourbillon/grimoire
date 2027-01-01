@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AffinityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/affinity_data.gd" id="script"]
+[ext_resource type="Resource" path="res://data/statuses/chill.tres" id="status"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Froid"
+description = "%d de givre par coup : à 5, la cible gèle et perd son tour."
+color = Color(0.66, 0.86, 0.9, 1)
+needs = Dictionary[StringName, int]({&"silence": 2})
+power_per_point = 0.33333
+status = ExtResource("status")

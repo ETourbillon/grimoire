@@ -5,7 +5,7 @@ const BURNING: StatusData = preload("res://data/statuses/burning.tres")
 const HERO: EntityData = preload("res://data/entities/hero.tres")
 const PROWLER: EntityData = preload("res://data/entities/prowler.tres")
 const SPITTER: EntityData = preload("res://data/entities/spitter.tres")
-const ENCOUNTER: EncounterData = preload("res://data/encounters/build_trial.tres")
+const ENCOUNTER: EncounterData = preload("res://data/encounters/reference.tres")
 const HARVEST: SkillData = preload("res://data/skills/harvest.tres")
 
 
@@ -297,7 +297,7 @@ func test_monster_power_scales_everything_at_once() -> void:
 		var index: int = state.entities.find_custom(func(entity: CombatEntity) -> bool: return entity.data == PROWLER)
 		var prowler: CombatEntity = state.entities[index]
 		return [prowler.max_hp(), state.hit_damage(prowler, prowler.skills[0]), prowler.max_mp(), state.attacks_per_turn(index, prowler.skills[0]), state.player().max_hp()])
-	check_eq(figures, [[11, 3, 2, 1, HERO.max_hp], [22, 6, 4, 1, HERO.max_hp], [44, 12, 8, 2, HERO.max_hp]])
+	check_eq(figures, [[9, 2, 2, 1, HERO.max_hp], [17, 4, 3, 1, HERO.max_hp], [34, 8, 6, 2, HERO.max_hp]])
 
 
 func test_preview_copy_shares_no_terrain() -> void:
@@ -305,3 +305,14 @@ func test_preview_copy_shares_no_terrain() -> void:
 	state.set_terrain(Vector2i(3, 2), _rock())
 	state.copy().use_skill(0, _skill(), Vector2i.RIGHT)
 	check_eq(state.gauges[Vector2i(3, 2)], 14)
+
+
+func test_boxed_in_monster_crosses_thorns_rather_than_wait() -> void:
+	var state: CombatState = _arena(HERO, Vector2i(0, 0))
+	var golem: CombatEntity = CombatEntity.new(load("res://data/entities/golem.tres"), Vector2i(6, 6), false)
+	state.entities.append(golem)
+	for cell: Vector2i in state.grid.neighbors(golem.cell):
+		state.set_terrain(cell, load("res://data/terrain/brambles.tres"))
+	for _turn: int in 2:
+		state.play_enemies()
+	check_eq(state.grid.distance(golem.cell, state.player().cell) < 5, true, "il avance")

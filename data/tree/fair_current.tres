@@ -2,25 +2,21 @@
 
 [ext_resource type="Script" path="res://src/build/data/tree_node_data.gd" id="script"]
 [ext_resource type="Script" path="res://src/combat/data/stat_modifier.gd" id="modifier_script"]
-[ext_resource type="Resource" path="res://data/tree/serene_smile.tres" id="serene_smile"]
 [ext_resource type="Texture2D" path="res://assets/tree/fair_current.svg" id="icon"]
+[ext_resource type="Resource" path="res://data/tree/clear_song.tres" id="clear_song"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("modifier_script")
 stat = &"beatitude"
 value = 1.0
 
-[sub_resource type="Resource" id="mod_1"]
-script = ExtResource("modifier_script")
-stat = &"max_hp"
-value = 4.0
-
 [resource]
 script = ExtResource("script")
 display_name = "Courant favorable"
-description = "+1 béatitude\n+4 PV max"
+description = "+1 béatitude"
 icon = ExtResource("icon")
-angle = 15.0
-ring = 2
-links = Array[ExtResource("script")]([ExtResource("serene_smile")])
-modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0"), SubResource("mod_1")])
+color = Color(0.45, 0.72, 0.95, 1)
+angle = -180.0
+ring = 3
+links = Array[ExtResource("script")]([ExtResource("clear_song")])
+modifiers = Array[ExtResource("modifier_script")]([SubResource("mod_0")])

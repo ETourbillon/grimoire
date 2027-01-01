@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AffinityData" format=3]
+
+[ext_resource type="Script" path="res://src/combat/data/affinity_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Foudre"
+description = "Un éclair de %d dégâts saute sur un ennemi à 2 cases. Il gagne en force jusqu'à 3 coups par attaque."
+color = Color(0.78, 0.61, 0.95, 1)
+needs = Dictionary[StringName, int]({&"revelation": 2})
+power_per_point = 1.5
+chain_jumps = 1

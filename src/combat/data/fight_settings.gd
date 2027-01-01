@@ -1,6 +1,6 @@
 class_name FightSettings
 extends Resource
-## Réglages d'un combat tiré au hasard. Par défaut, ceux du combat de référence.
+## Réglages d'un combat tiré au hasard. Par défaut, ceux pour lesquels la run est équilibrée.
 
 const SIZE_MIN: int = 8
 const SIZE_MAX: int = 16
@@ -15,7 +15,7 @@ const POWER_MAX: int = 300
 
 ## Nombre de cases d'un côté du board.
 @export_range(SIZE_MIN, SIZE_MAX, SIZE_STEP) var map_size: int = 8
-## En pourcentage de la densité de la rencontre : à densité égale, une carte plus grande porte plus de monde.
+## En pourcentage du groupe prévu par la run : à densité égale, une carte plus grande porte plus de monde.
 @export_range(ENEMIES_MIN, ENEMIES_MAX, PERCENT_STEP) var enemy_density: int = 100
 @export_range(TERRAIN_MIN, TERRAIN_MAX, PERCENT_STEP) var terrain_density: int = 100
 ## Force des monstres, en pourcentage.
@@ -26,8 +26,8 @@ func board_size() -> Vector2i:
 	return Vector2i(map_size, map_size)
 
 
-func enemy_count(encounter: EncounterData) -> int:
-	return maxi(1, _scaled(encounter.enemies.size(), enemy_density, encounter))
+func enemy_count(encounter: EncounterData, group_size: int) -> int:
+	return maxi(1, _scaled(group_size, enemy_density, encounter))
 
 
 func patch_count(patch: TerrainPatch, encounter: EncounterData) -> int:

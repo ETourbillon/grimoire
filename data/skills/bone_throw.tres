@@ -5,8 +5,7 @@
 [resource]
 script = ExtResource("script")
 display_name = "Jet d'os"
-description = "Touche la première entité sur une ligne de 3 cases, alliés compris."
+description = "Lance un os jusqu'à 3 cases."
 ap_cost = 3
-tags = Array[StringName]([&"projection"])
+shape = 2
 reach = 3
-hits_own_side = true

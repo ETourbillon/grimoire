@@ -9,14 +9,15 @@
 [resource]
 script = ExtResource("script")
 display_name = "Charognard"
-description = "Un cadavre à sa portée passe avant toi : il le dévore pour regagner la moitié de sa vie."
-max_hp = 22
+description = "Il préfère un cadavre à toi, et se soigne en le dévorant."
+max_hp = 17
 max_ap = 3
 max_mp = 4
 weapon = ExtResource("weapon")
 skills = Array[ExtResource("skill_script")]([ExtResource("skill")])
+experience = 3
+family = &"slash"
 corpse_use = 1
-preferred_distance = 1
-color = Color(0.78, 0.48, 0.3, 1)
+color = Color(0.69, 0.54, 0.3, 1)
 sprite = ExtResource("sprite")
-sprite_height = 50.0
+sprite_height = 54.0

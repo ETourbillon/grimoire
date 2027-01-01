@@ -69,7 +69,7 @@ func test_scavenger_prefers_a_corpse_to_the_player() -> void:
 	scavenger.hp = 1
 	_kill_at(state, Vector2i(6, 2))
 	state.play_enemies()
-	check_eq([state.player().hp, scavenger.hp, state.corpses.size()], [HERO.max_hp, 1 + SCAVENGER.max_hp / 2, 0], "dévoré")
+	check_eq([state.player().hp, scavenger.hp, state.corpses.size()], [HERO.max_hp, 1 + roundi(SCAVENGER.max_hp / 2.0), 0], "dévoré")
 	state.play_enemies()
 	check_eq(state.player().hp < HERO.max_hp, true, "puis il mord")
 
@@ -90,3 +90,22 @@ func test_preview_copy_shares_no_corpse() -> void:
 	_kill_at(state, Vector2i(3, 2))
 	state.copy().play_enemies()
 	check_eq(state.corpses[Vector2i(3, 2)].turns, CombatState.CORPSE_TURNS)
+
+
+func test_consuming_costs_ap_and_happens_once() -> void:
+	var state: CombatState = _arena(Vector2i(0, 0))
+	_kill_at(state, Vector2i(3, 0))
+	_kill_at(state, Vector2i(0, 3))
+	_kill_at(state, Vector2i(5, 0))
+	check_eq(state.can_consume(Vector2i(5, 0)), false, "trop loin")
+	check_eq(_kinds(state.consume(Vector2i(3, 0))), [CombatEvent.Kind.CONSUME], "consommé")
+	check_eq([state.player().ap, state.corpses.size()], [HERO.max_ap - CombatState.CONSUME_AP, 2], "coût")
+	check_eq(state.copy().can_consume(Vector2i(0, 3)), false, "une seule fois")
+
+
+func test_victory_waits_while_a_corpse_is_in_reach() -> void:
+	var state: CombatState = _arena(Vector2i(0, 0))
+	_kill_at(state, Vector2i(6, 0))
+	check_eq([state.outcome(), state.can_still_consume()], [CombatState.Outcome.VICTORY, true], "en s'approchant")
+	state.player().mp = 2
+	check_eq(state.can_still_consume(), false, "trop loin")

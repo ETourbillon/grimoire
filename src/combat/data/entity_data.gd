@@ -12,8 +12,10 @@ enum CorpseUse { NONE, DEVOUR, RAISE }
 @export var weapon: WeaponData
 @export var skills: Array[SkillData] = []
 @export var modifiers: Array[StatModifier] = []
-## Distance au joueur que l'IA cherche à tenir.
-@export var preferred_distance: int = 1
+## Expérience gagnée quand son cadavre disparaît sans avoir servi.
+@export var experience: int = 0
+## Famille de mutations que donne son cadavre, parmi `MutationData.FAMILIES`.
+@export var family: StringName = &""
 ## Assez petite pour disparaître dans les herbes hautes.
 @export var small: bool = false
 ## Faux pour les sbires : ils ne laissent rien.

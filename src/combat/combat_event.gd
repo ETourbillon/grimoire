@@ -5,18 +5,19 @@ extends RefCounted
 ## IGNITE : l'entité prend feu. TERRAIN : des cases changent. TERRAIN_HIT : un obstacle est entamé.
 ## STEAM : un nuage se forme. SHARDS : un rocher éclate. REVEAL : une entité cachée se montre.
 ## CORPSE : un mort laisse un cadavre. CORPSE_GONE : il disparaît, ou `source` l'a détruit.
+## CONSUME : le héros mange un cadavre. HEAL : l'entité regagne `amount` PV. BOLT : la foudre saute de la première case à la seconde.
 ## DEVOUR : l'entité le mange et regagne `amount` PV. RAISE : `source` en relève une nouvelle entité, sur la seconde case.
-enum Kind { MOVE, PUSH, SKILL, DAMAGE, STATUS, BLAST, EXPOSURE, DEATH, IGNITE, TERRAIN, TERRAIN_HIT, STEAM, SHARDS, REVEAL,
-	CORPSE, CORPSE_GONE, DEVOUR, RAISE }
+enum Kind { MOVE, PUSH, SKILL, DAMAGE, STATUS, BLAST, DEATH, IGNITE, TERRAIN, TERRAIN_HIT, STEAM, SHARDS, REVEAL,
+	CORPSE, CORPSE_GONE, DEVOUR, RAISE, CONSUME, HEAL, BOLT }
 ## Origine d'un dégât.
-enum Cause { HIT, COLLISION, STATUS, BLAST, SHARDS, THORNS }
+enum Cause { HIT, COLLISION, STATUS, BLAST, SHARDS, THORNS, LIGHTNING }
 
 var kind: Kind
 ## -1 pour ce qui n'arrive qu'au terrain.
 var entity: int
 ## Entité à l'origine de l'événement.
 var source: int = -1
-## Dégâts infligés, charges posées, tours passés dans une aura, ou nombre de cibles touchées pour une compétence.
+## Dégâts infligés, PV rendus, charges posées, ou nombre de cibles touchées pour une compétence.
 var amount: int = 0
 var skill: SkillData = null
 var status: StatusData = null

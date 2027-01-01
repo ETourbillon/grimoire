@@ -67,6 +67,53 @@ func direction_towards(from: Vector2i, to: Vector2i) -> Vector2i:
 	return best
 
 
+func is_straight(from: Vector2i, to: Vector2i) -> bool:
+	return from + direction_towards(from, to) * distance(from, to) == to
+
+
+## Cases touchées par une attaque lancée de `origin` sur `target`. La case du lanceur n'en fait jamais partie.
+## Chaque point d'étendue ajoute une case à la ligne, deux à l'arc, et deux points un rayon au cercle.
+func zone(origin: Vector2i, target: Vector2i, form: SkillData.Form, extent: int) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	match form:
+		SkillData.Form.ARC:
+			result = _ring(origin, distance(origin, target))
+			var aim: float = _flat(target - origin).angle()
+			var turns: Dictionary[Vector2i, float] = {}
+			for cell: Vector2i in result:
+				turns[cell] = snappedf(absf(angle_difference(aim, _flat(cell - origin).angle())), 0.001)
+			# À angle égal, l'ordre du board : le tri doit toujours donner le même arc.
+			result.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return turns[a] < turns[b] if turns[a] != turns[b] else a < b)
+			result = result.slice(0, 2 * extent - 1)
+		SkillData.Form.DISC:
+			result = area(target, floori(extent / 2.0))
+		_:
+			for step: int in extent:
+				result.append(_beyond(origin, target, step))
+	return result.filter(func(cell: Vector2i) -> bool: return contains(cell) and cell != origin)
+
+
+## Case à `steps` pas derrière `target`, vue de `origin`.
+func _beyond(origin: Vector2i, target: Vector2i, steps: int) -> Vector2i:
+	var gap: int = distance(origin, target)
+	# Le léger décalage départage deux cases à égale distance de la ligne.
+	return origin + _round_to_cell(Vector2(target - origin) * (gap + steps) / gap + Vector2(0.0001, -0.0002))
+
+
+func _ring(center: Vector2i, radius: int) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for y: int in range(-radius, radius + 1):
+		for x: int in range(-radius, radius + 1):
+			if distance(Vector2i.ZERO, Vector2i(x, y)) == radius:
+				result.append(center + Vector2i(x, y))
+	return result
+
+
+## Position d'un écart sur des hexagones réguliers, pour mesurer de vrais angles.
+func _flat(offset: Vector2i) -> Vector2:
+	return Vector2((offset.x - offset.y) * 1.5, (offset.x + offset.y) * sqrt(3.0) / 2.0)
+
+
 ## Cône qui s'ouvre depuis `apex`, exclu : une case, puis trois, puis cinq…
 func cone(apex: Vector2i, direction: Vector2i, reach: int) -> Array[Vector2i]:
 	var turn: int = DIRECTIONS.find(direction)

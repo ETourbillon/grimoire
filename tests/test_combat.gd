@@ -4,8 +4,9 @@ const HERO: EntityData = preload("res://data/entities/hero.tres")
 const PROWLER: EntityData = preload("res://data/entities/prowler.tres")
 const GOLEM: EntityData = preload("res://data/entities/golem.tres")
 const SPITTER: EntityData = preload("res://data/entities/spitter.tres")
+const IMPALER: EntityData = preload("res://data/entities/impaler.tres")
 const ROCK: TerrainData = preload("res://data/terrain/rock.tres")
-const ENCOUNTER: EncounterData = preload("res://data/encounters/build_trial.tres")
+const ENCOUNTER: EncounterData = preload("res://data/encounters/reference.tres")
 
 var _arena_mods: Array[StatModifier] = []
 
@@ -112,17 +113,17 @@ func test_prowler_chases_the_player_and_bites_in_one_turn() -> void:
 	check_eq(blocked.player().hp, HERO.max_hp, "bloqué")
 
 
-func test_spitter_steps_back_and_spits_in_one_turn() -> void:
+func test_spitter_strikes_from_as_far_as_it_can() -> void:
 	var state: CombatState = _arena(HERO, Vector2i(3, 0))
 	var spitter: CombatEntity = _add(state, SPITTER, Vector2i(3, 2))
 	state.play_enemies()
-	check_eq(state.grid.distance(spitter.cell, state.player().cell) >= 4, true, "distance")
+	check_eq(state.grid.distance(spitter.cell, state.player().cell), 4, "distance")
 	check_eq(state.player().hp < HERO.max_hp, true, "touché")
 
 
 ## Le joueur apprend la portée d'un monstre en l'étudiant : elle doit dire vrai.
 func test_threatened_cells_are_exactly_where_the_player_gets_hit() -> void:
-	for data: EntityData in [PROWLER, GOLEM, SPITTER]:
+	for data: EntityData in [PROWLER, GOLEM, SPITTER, IMPALER]:
 		var state: CombatState = _arena(HERO, Vector2i(0, 7))
 		_add(state, data, Vector2i(4, 2))
 		state.set_terrain(Vector2i(4, 4), ROCK)
